@@ -125,6 +125,8 @@ void SDLBackend_ResetMusicVoices(void);
  * and at existing platform boundaries.
  */
 void SDLBackend_ServiceTimers(void);
+void SDLBackend_AdvancePIT(uint64_t elapsedNS);
+void SDLBackend_HoldSpeakerOutput(uint64_t durationNS);
 void SDLBackend_DispatchInterrupt(byte interruptNumber);
 word16 SDLBackend_ProbeLegacyAudioDevice(byte deviceId);
 byte SDLBackend_ReadLegacyAudioPort(word16 port);

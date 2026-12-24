@@ -72,6 +72,8 @@ static bool effectPrimed;
 static byte speakerControlState;
 static word16 timedDelayScale;
 static word16 timedByteCount;
+static uint16 speakerSampleRate = SCENARIO_DIGITAL_SOUND_SAMPLE_RATE_HZ;
+static size_t speechFrames;
 static MIDIVoice midiVoices[0x20];
 static byte midiStatus;
 static byte midiData[0x02];
@@ -399,8 +401,12 @@ void SDLBackend_MixAudio(int16 *samples, int sampleCount)
         SDL_LockMutex(audioMutex);
     for (int sample = 0; sample < sampleCount; ++sample)
     {
-        int32_t mixedSample = (int32_t)RenderSpeakerSample(NextSpeakerCount())
-            + NextMIDISample();
+        int32_t mixedSample = 0;
+        if (speechFrames != 0)
+            --speechFrames;
+        else
+            mixedSample = (int32_t)RenderSpeakerSample(NextSpeakerCount())
+                + NextMIDISample();
         if (digitalQueueCount != 0)
         {
             mixedSample += digitalQueue[digitalQueueRead];
@@ -475,6 +481,7 @@ void SDLBackend_CloseAudio(void)
     audioStream = NULL;
     SDL_DestroyMutex(audioMutex);
     audioMutex = NULL;
+    speechFrames = 0;
     digitalQueueRead = 0x0000;
     digitalQueueCount = 0x0000;
     digitalOutputPhase = 0x00000000UL;
@@ -527,7 +534,7 @@ void SDLBackend_WritePCSpeakerPITDivisor(uint16 divisor)
 void SDLBackend_SetPCSpeakerSampleRate(uint16 sampleRateHz)
 {
     if (sampleRateHz != 0x0000)
-        digitalSampleRate = sampleRateHz;
+        speakerSampleRate = sampleRateHz;
 }
 
 void SDLBackend_BeginPCSpeakerTimedOutput(word16 delayScale)
@@ -543,39 +550,39 @@ void SDLBackend_WritePCSpeakerBitstream(
     const byte *sampleData,
     word16 byteCount)
 {
-    word16 consumedByteCount;
-    uint32 sourceBit;
-    uint32 outputSampleCount;
-    uint32 outputSample;
-
-    /* 373D:0057-005A converts the byte count to a word count. The original
-     * unrolled loop therefore consumes complete little-endian words only. */
-    consumedByteCount = (word16)(byteCount & 0xFFFE);
-    timedByteCount = (word16)(timedByteCount + consumedByteCount);
-    if (audioMutex == NULL || sampleData == NULL)
+    /* 373D:0057 consumes complete words. Calibration only measures the
+     * delay loop. Keep its synthetic pattern out of the speech queue. */
+    word16 count = byteCount & 0xFFFE;
+    timedByteCount = (word16)(timedByteCount + count);
+    if (sampleData == NULL || sampleData ==
+        (const byte *)PCSpeakerSampleConversion.CalibrationBitstream)
         return;
-    outputSampleCount = (uint32)(((uint64_t)consumedByteCount * 0x08
-        * AudioSampleRate) / digitalSampleRate);
-    SDL_LockMutex(audioMutex);
-    if (outputSampleCount > AudioQueueCapacity - digitalQueueCount)
-        outputSampleCount = (uint32)(AudioQueueCapacity - digitalQueueCount);
-    for (outputSample = 0x00000000UL;
-        outputSample < outputSampleCount;
-        ++outputSample)
-    {
-        size_t writeOffset;
 
-        sourceBit = (uint32)(((uint64_t)outputSample * digitalSampleRate)
-            / AudioSampleRate);
-        writeOffset = (digitalQueueRead + digitalQueueCount)
-            % AudioQueueCapacity;
-        digitalQueue[writeOffset] =
-            (sampleData[sourceBit >> 0x03]
-                & (0x01 << (sourceBit & 0x07))) != 0x00
-            ? BitstreamAmplitude : -BitstreamAmplitude;
-        ++digitalQueueCount;
+    /* 3717:0046 replaces each source byte with eight speaker bits. One
+     * byte lasts one source sample, including when audio is unavailable.
+     * Bound each write so a long descriptor can span the host queue. */
+    while (count != 0)
+    {
+        uint32 bytes = count > 0x0800 ? 0x0800 : count;
+        uint32 frames = bytes * AudioSampleRate / speakerSampleRate;
+        if (audioMutex != NULL)
+        {
+            SDL_LockMutex(audioMutex);
+            for (uint32 i = 0; i < frames && digitalQueueCount < AudioQueueCapacity; ++i)
+            {
+                uint32 bit = (uint32)((uint64_t)i * speakerSampleRate * 8 / AudioSampleRate);
+                size_t offset = (digitalQueueRead + digitalQueueCount) % AudioQueueCapacity;
+                digitalQueue[offset] = (sampleData[bit >> 3] & (1u << (bit & 7)))
+                    ? BitstreamAmplitude : -BitstreamAmplitude;
+                ++digitalQueueCount;
+                ++speechFrames;
+            }
+            SDL_UnlockMutex(audioMutex);
+        }
+        SDLBackend_HoldSpeakerOutput(UINT64_C(1000000000) * bytes / speakerSampleRate);
+        sampleData += bytes;
+        count = (word16)(count - bytes);
     }
-    SDL_UnlockMutex(audioMutex);
 }
 
 word16 SDLBackend_EndPCSpeakerTimedOutput(void)
@@ -607,6 +614,7 @@ void SDLBackend_PlayUnsigned8PCM(
         effectiveRateHz = 0x00000001UL;
 
     SDL_LockMutex(audioMutex);
+    speechFrames = 0;
     digitalQueueRead = 0x0000;
     digitalQueueCount = 0x0000;
     for (pass = 0x0000; pass <= repeatCount; ++pass)

@@ -1,4 +1,5 @@
 #include "fake_backend.h"
+#include "revenge/audio.h"
 #include "revenge/platform_backend.h"
 #include "revenge/interrupts.h"
 
@@ -201,6 +202,11 @@ uint32 SDLBackend_SwapInterruptVector(
 void SDLBackend_ChainInterruptVector(uint32 interruptVector)
 {
 	fakeBackend.chainedInterruptVector = interruptVector;
+}
+
+void SDLBackend_ServiceSpeakerEffectTick(void)
+{
+    DecodePCSpeakerEffectTick();
 }
 
 void SDLBackend_ProgramPITChannel0(word16 divisor)

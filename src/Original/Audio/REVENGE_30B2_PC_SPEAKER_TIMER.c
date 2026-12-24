@@ -126,7 +126,7 @@ void MusicTimerIRQ0Handler(void)
 				Seg426B.MusicElapsedUnit = 0x00;
 		}
 
-		DecodePCSpeakerEffectTick();
+		SDLBackend_ServiceSpeakerEffectTick();
 		if ((byte) Seg426B.SystemTickCountdown == 0x00)
 		{
 			Seg426B.SystemTickCountdown =

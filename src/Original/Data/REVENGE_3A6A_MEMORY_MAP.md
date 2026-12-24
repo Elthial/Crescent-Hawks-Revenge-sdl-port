@@ -1372,7 +1372,7 @@ DS:7FA4  [V] PendingMouseButtonEvent; latched mouse event cleared after polling.
 DS:7FAA  [V] MouseY; current mouse Y coordinate used to select a region row.
 DS:7FB2  [V] MouseInputDisabled; nonzero bypasses mouse processing in selection loops.
 DS:800A  [V] SoundEffectsEnabled; SOUND option and PC-speaker/digital effect gate; xrefs ServiceMusicAndCheckKeyboardInput, PlayPCSpeakerEffectByIndex, PlayDigitalWeaponEffect
-DS:8014  [P] MusicDriverPlaybackMode; 01h for drivers 0-3, 02h for driver 4; xrefs InitializeMusicDriver
+DS:8014  [V] Seg426B.MusicDriverMode aliases 426B:0004. InitializeMusicDriver writes 01h for drivers 0-3 and 02h for driver 4.
 XREF DS:8106; xrefs BeginTerrainDamageAtCell and staged updater 2007:042A
 XREF DS:810C; xrefs REVENGE_1A1F_SCENARIO.c:1701, REVENGE_1A1F_SCENARIO.c:1702
 XREF DS:8337; xrefs REVENGE_1A1F_SCENARIO.c:289, REVENGE_30F1_SCENARIO_ROSTERS.c:59, PrepareScenarioUnitRosters and AdvanceCampaignClock

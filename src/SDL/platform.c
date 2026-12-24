@@ -24,10 +24,10 @@ static uint32_t scanoutPixels[VIDEO_SCREEN_WIDTH * VIDEO_SCREEN_HEIGHT];
 static uint32_t logicalPalette[VGA_DAC_ENTRY_COUNT];
 static byte currentVideoMode = 0x03;
 static uint16 currentVideoAdapter = VIDEO_ADAPTER_EGA;
-static uint64_t nextSpeakerEffectTick;
-static uint64_t nextMIDIServiceTick;
-static uint64_t nextGameClockTick;
-static uint64_t nextDigitalPlaybackTick;
+static uint64_t pitLastTime;
+static uint64_t speakerHoldTime;
+static uint64_t pitPhase;
+static uint64_t pitPeriod = UINT64_C(1000000000) * 0x10000;
 static uint64_t nextVideoPresentTick;
 static byte previousMouseButtons;
 
@@ -102,58 +102,52 @@ static uint16 ReadSmokeInput(void)
     return result;
 }
 
+void SDLBackend_ProgramPITChannel0(word16 divisor)
+{
+    /* Keep the fractional clocks in billionths of a PIT input cycle. */
+    pitPeriod = UINT64_C(1000000000) * (divisor == 0 ? 0x10000 : divisor);
+    pitPhase = 0;
+    pitLastTime = SDL_GetTicksNS();
+}
+
+void SDLBackend_ProgramPITChannel0Mode(byte mode, word16 divisor)
+{
+    /* Modes 2 and 3 have the same IRQ period. */
+    (void)mode;
+    SDLBackend_ProgramPITChannel0(divisor);
+}
+
+void SDLBackend_AdvancePIT(uint64_t elapsedNS)
+{
+    /* IRQ0 is shared. A digital completion callback can reprogram the
+     * channel and replace the vector while servicing this very tick. */
+    uint64_t remaining = elapsedNS * PIT_INPUT_FREQUENCY_HZ;
+    while (remaining >= pitPeriod - pitPhase)
+    {
+        remaining -= pitPeriod - pitPhase;
+        pitPhase = 0;
+        SDLBackend_DispatchInstalledInterruptVector(0x08);
+    }
+    pitPhase += remaining;
+}
+
 void SDLBackend_ServiceTimers(void)
 {
-    /* 30B2:02D9 selects PIT divisor 1000h or every fourth 0400h IRQ.
-     * Both paths deliver sixteen speaker ticks per BIOS tick. */
-    const uint64_t speakerEffectPeriod =
-        UINT64_C(1000000000) * 0x1000 / PIT_INPUT_FREQUENCY_HZ;
-    const uint64_t midiServicePeriod =
-        UINT64_C(60000000000) / 0x1110;
-    const uint64_t gameClockPeriod =
-        UINT64_C(1000000000) * 0x10000 / 0x1234DE;
-    uint64_t now;
+    uint64_t now = SDL_GetTicksNS();
+    uint64_t elapsed = now - pitLastTime;
+    pitLastTime = now;
+    SDLBackend_AdvancePIT(elapsed);
+}
 
-    now = SDL_GetTicksNS();
-    if (DigitalSoundBusy != FALSE &&
-        DigitalPlaybackRateHz != 0x0000)
-    {
-        const uint64_t digitalPlaybackPeriod = UINT64_C(1000000000) /
-            DigitalPlaybackRateHz;
-
-        if (nextDigitalPlaybackTick == 0x0000000000000000ULL)
-            nextDigitalPlaybackTick = now;
-        while (nextDigitalPlaybackTick <= now &&
-            DigitalSoundBusy != FALSE)
-        {
-            /* DOS delivered the currently installed IRQ0 handler from the
-             * programmable interval timer.  The hosted boundary performs
-             * the same dispatch cooperatively. */
-            SDLBackend_DispatchInstalledInterruptVector(0x08);
-            nextDigitalPlaybackTick += digitalPlaybackPeriod;
-        }
-        if (DigitalSoundBusy == FALSE)
-            nextDigitalPlaybackTick = 0x0000000000000000ULL;
-    }
-    else
-    {
-        nextDigitalPlaybackTick = 0x0000000000000000ULL;
-    }
-    while (nextSpeakerEffectTick <= now)
-    {
-        SDLBackend_ServiceSpeakerEffectTick();
-        nextSpeakerEffectTick += speakerEffectPeriod;
-    }
-    while (nextMIDIServiceTick <= now)
-    {
-        ServiceMIDISequenceTick();
-        nextMIDIServiceTick += midiServicePeriod;
-    }
-    while (nextGameClockTick <= now)
-    {
-        SDLBackend_DispatchInterrupt(0x1C);
-        nextGameClockTick += gameClockPeriod;
-    }
+void SDLBackend_HoldSpeakerOutput(uint64_t durationNS)
+{
+    /* CLI at 373D:0022 through STI at 373D:0224. Exclude actual elapsed
+     * host time, including any oversleep, from subsequent IRQ delivery. */
+    uint64_t start = SDL_GetTicksNS();
+    SDL_DelayNS(durationNS);
+    uint64_t held = SDL_GetTicksNS() - start;
+    pitLastTime += held;
+    speakerHoldTime += held;
 }
 
 static void StoreRgba(uint32_t *pixel, byte red, byte green, byte blue)
@@ -348,10 +342,7 @@ int SDLBackend_Open(void)
 
     ResetEgaPalette();
     memset(indexedFramebuffer, 0, sizeof(indexedFramebuffer));
-    nextSpeakerEffectTick = SDL_GetTicksNS();
-    nextMIDIServiceTick = nextSpeakerEffectTick;
-    nextGameClockTick = nextSpeakerEffectTick;
-    nextDigitalPlaybackTick = 0x0000000000000000ULL;
+    SDLBackend_ProgramPITChannel0(0);
     previousMouseButtons = 0x00;
     if (!SDLBackend_OpenAudio())
         goto failed;
@@ -392,7 +383,7 @@ int SDLBackend_PollQuit(void)
 
 uint64_t SDLBackend_Milliseconds(void)
 {
-    return SDL_GetTicks();
+    return (SDL_GetTicksNS() - speakerHoldTime) / UINT64_C(1000000);
 }
 
 void SDLBackend_Delay(uint32_t milliseconds)

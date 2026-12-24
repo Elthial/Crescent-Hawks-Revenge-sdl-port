@@ -15,8 +15,18 @@
 #include <string.h>
 #include <time.h>
 
-static DOS_InterruptHandler interruptHandlers[0x100];
-static uint32 legacyInterruptVectors[0x100];
+/* The BIOS timer chains to the game's INT 1Ch handler. Both the typed
+ * music ISR and the 16:16 digital ISR save this same initial IRQ0. */
+static void BIOSClockInterrupt(void)
+{
+    SDLBackend_DispatchInterrupt(0x1C);
+}
+
+#define BIOS_TIMER_VECTOR 0xF000FEA5UL
+static DOS_InterruptHandler interruptHandlers[0x100] =
+    { [0x08] = BIOSClockInterrupt };
+static uint32 legacyInterruptVectors[0x100] =
+    { [0x08] = BIOS_TIMER_VECTOR };
 static byte *dosMemoryBlock;
 static uint32 dosMemoryBlockBytes;
 static uint32 dosMemoryBlockCapacity;
@@ -580,6 +590,9 @@ void SDLBackend_ChainInterruptVector(uint32 interruptVector)
 
 	switch (interruptVector)
 	{
+	case BIOS_TIMER_VECTOR:
+		handler = BIOSClockInterrupt;
+		break;
 	case 0x375F0A1DUL:
 		handler = ServiceDigitalPlaybackInterrupt;
 		break;
@@ -593,20 +606,11 @@ void SDLBackend_ChainInterruptVector(uint32 interruptVector)
 
 void SDLBackend_DispatchInstalledInterruptVector(byte interruptNumber)
 {
-	SDLBackend_ChainInterruptVector(legacyInterruptVectors[interruptNumber]);
-}
-
-void SDLBackend_ProgramPITChannel0(word16 divisor)
-{
-    /* The cooperative host timer has no programmable PIT. The preserved
-       procedure still owns the divisor state exchanged around this call. */
-    (void)divisor;
-}
-
-void SDLBackend_ProgramPITChannel0Mode(byte mode, word16 divisor)
-{
-    (void)mode;
-    (void)divisor;
+	if (interruptNumber == 0x08 &&
+		legacyInterruptVectors[interruptNumber] == BIOS_TIMER_VECTOR)
+		SDLBackend_DispatchInterrupt(interruptNumber);
+	else
+		SDLBackend_ChainInterruptVector(legacyInterruptVectors[interruptNumber]);
 }
 
 word16 SDLBackend_LatchPITChannel0Count(void)
@@ -640,6 +644,6 @@ void SDLBackend_AcknowledgeInterrupt(byte interruptNumber)
 uint32 SDLBackend_GetBIOSTickCount(void)
 {
     /* DOS advances 0000:046C about 18.2 times per second. */
-    return (uint32)((SDLBackend_Milliseconds() * UINT64_C(0x00B6)) /
-        UINT64_C(0x2710));
+    return (uint32)((SDLBackend_Milliseconds() * PIT_INPUT_FREQUENCY_HZ) /
+        (UINT64_C(1000) * 0x10000));
 }

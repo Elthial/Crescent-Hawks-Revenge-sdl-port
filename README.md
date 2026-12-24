@@ -27,8 +27,8 @@ to remain portable, but other host platforms are not release-qualified.
 - Two ledger rows are retained as non-procedure evidence.
 - No procedure remains `Unchecked` or partially verified.
 - All 785 procedures are validated in the readable reconstructed-C model.
-- The SDL Release suite contains 59 tests; the asset-independent headless suite
-  contains 57.
+- The SDL Release suite contains 72 tests. The asset-independent headless suite
+  contains 68.
 - Manual acceptance testing has completed the first six campaign missions.
 
 This establishes a functional preservation build, not proof that every

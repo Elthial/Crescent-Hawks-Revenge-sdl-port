@@ -707,6 +707,13 @@ if(CHR_BUILD_SDL)
         add_test(NAME platform.sdl_dos_error_state
             COMMAND test_sdl_dos_errors)
 
+        add_executable(test_sdl_interrupts tests/test_sdl_interrupts.c)
+        target_link_libraries(test_sdl_interrupts PRIVATE
+            chr_original_runtime
+            chr_sdl_backend)
+        chr_strict(test_sdl_interrupts)
+        add_test(NAME platform.sdl_interrupts COMMAND test_sdl_interrupts)
+
         add_executable(test_sdl_speaker tests/test_sdl_speaker.c)
         target_link_libraries(test_sdl_speaker PRIVATE
             chr_original_runtime
