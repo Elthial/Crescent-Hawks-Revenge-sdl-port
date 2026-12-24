@@ -70,6 +70,10 @@ DS:1B8D  [V] Forward pilot count for replay, initially 0Fh.
 DS:1B8E  [V] CampaignState1B8E and RandomSelectionPoolCount share the active count, initially 0Fh.
 DS:1CCA  [P] UnitLanceAssignmentTable; 13 0x0A-byte records serialized
          in each save and updated when lances compact.
+DS:1D48  [V] Last four bytes of the lance editor exit record. The signed
+         pilot ID FFh at 2507:5F91 reads them as the record before pilot 0.
+         In Q-S the bytes 00 FF FF FF select name 0, empty experience
+         (DS:40AF) and experience label 1 as gunnery (DS:40C3 minus 12).
 DS:1D4C  [V] PilotRosterTable; 59 four-byte entries through DS:1E37. Bytes +00 identity/name index, +01 experience index, +02 gunnery index, +03 availability/state. AssignPilotRosterEntryToUnit
          stores the entry index at unit +92h, then copies entry +01 to unit
          +93h and entry +02 to gunnery target +8Ah; entry +03 is availability.

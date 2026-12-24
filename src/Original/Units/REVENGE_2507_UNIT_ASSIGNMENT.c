@@ -489,9 +489,15 @@ void RunUnitAssignmentGrid(
 			(unitCardRecord->assignmentSlot >> 0x02) != (byte)lanceGroupIndex)
 			goto advance_assignment_selection;
 
-		/* A surviving unit can carry a card number from the last mission.
-		 * Replacing it can toggle the new card's display flag even when it
-		 * has no owner. Never use the signed FFh sentinel as an array index. */
+		/* Treat a stale card link from an older save as a non-roster
+		 * unit. Otherwise clearing the old card can remove the selected
+		 * card's own owner before 2507:3BB5 reads it. */
+		if (assignmentRecord->liveUnitSlot != REVENGE_UNIT_SLOT_NONE &&
+			assignmentRecord->persistentUnitSlot != REVENGE_UNIT_SLOT_NONE &&
+			((word16)assignmentRecord->persistentUnitSlot >= UNIT_SELECTION_CARD_COUNT ||
+			 (assignmentRecord->persistentUnitSlot == selectedUnitCardIndex &&
+			  unitCardRecord->assignmentSlot == REVENGE_ASSIGNMENT_SLOT_NONE)))
+			assignmentRecord->persistentUnitSlot = REVENGE_UNIT_SLOT_NONE;
 		if (unitCardRecord->assignmentSlot == REVENGE_ASSIGNMENT_SLOT_NONE)
 			unitCardRecord->state |= 0x01;
 
@@ -659,7 +665,9 @@ void RunUnitAssignmentGrid(
 		}
 
 	advance_assignment_selection:
-		if (unitCardRecord->assignmentSlot != REVENGE_ASSIGNMENT_SLOT_NONE &&
+		/* 2507:4079 tests the live slot at [BP-8]+8. An exchange
+		 * fills the assignment while leaving the returned card free. */
+		if (assignmentRecord->liveUnitSlot != REVENGE_UNIT_SLOT_NONE &&
 			UnitEditorScenarioCardCount != 0x0000)
 		{
 			scanIndex = previousLanceSlot;

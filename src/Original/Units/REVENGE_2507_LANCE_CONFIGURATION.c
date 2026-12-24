@@ -1053,23 +1053,28 @@ void InitializeLanceAssignments(
 			if ((int16) UnitEditorLanceSlotCount[lanceGroup] >
 				(int16) lanceSlot)
 			{
-				if (selectionMode == 0x0001 && firstRosterIndex < 0x0003)
+				if (selectionMode == 0x0001)
 				{
-					if (firstRosterIndex == 0x0001)
+					/* 2507:2E8F-2F07. Late rosters keep the surviving
+					 * pilot and live unit but discard the previous card. */
+					if (firstRosterIndex < 0x0003)
 					{
-						assignment->style = 0x06;
-						assignment->liveUnitSlot = REVENGE_UNIT_SLOT_UNAVAILABLE;
-					}
-					else
-					{
-						assignment->style = 0x02;
-						assignment->liveUnitSlot = REVENGE_UNIT_SLOT_NONE;
-					}
+						if (firstRosterIndex == 0x0001)
+						{
+							assignment->style = 0x06;
+							assignment->liveUnitSlot = REVENGE_UNIT_SLOT_UNAVAILABLE;
+						}
+						else
+						{
+							assignment->style = 0x02;
+							assignment->liveUnitSlot = REVENGE_UNIT_SLOT_NONE;
+						}
 
-					assignment->pilotId = (RevengePilotId)
-						DefaultPilotIdsByScenario[
-							(firstRosterIndex + lanceGroup) * 0x0004 +
-							lanceSlot];
+						assignment->pilotId = (RevengePilotId)
+							DefaultPilotIdsByScenario[
+								(firstRosterIndex + lanceGroup) * 0x0004 +
+								lanceSlot];
+					}
 					assignment->persistentUnitSlot = REVENGE_UNIT_SLOT_NONE;
 				}
 				else
@@ -1101,13 +1106,10 @@ void InitializeLanceAssignments(
 							assignment->liveUnitSlot = REVENGE_UNIT_SLOT_NONE;
 						}
 					}
-
-					if (assignment->pilotId == REVENGE_PILOT_ID_NONE)
-					{
-						UnitEditorLanceSlotCount[lanceGroup] =
-							lanceSlot;
-					}
 				}
+				/* 2507:2F80 checks the pilot in both selection modes. */
+				if (assignment->pilotId == REVENGE_PILOT_ID_NONE)
+					UnitEditorLanceSlotCount[lanceGroup] = lanceSlot;
 			}
 			else
 			{

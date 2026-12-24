@@ -1,6 +1,9 @@
 #include "Tactical/REVENGE_1A1F_INTERNAL.h"
 
+#include "Units/REVENGE_2507_LANCE_EDITOR_INTERNAL.h"
+
 #include <assert.h>
+#include <string.h>
 
 int16 PopRandomPilotId(void);
 void SelectUnitTacticalTargets(void);
@@ -88,6 +91,47 @@ static void CheckExperienceMasks(void)
 	HostFarPointer_Reset();
 }
 
+static void CheckLateAssignments(void)
+{
+	RevengeUnitLanceAssignment *button = &LanceAssignments[12];
+	PilotCardText text;
+
+	UnitEditorLanceGroupCount = 3;
+	for (int group = 0; group < 3; ++group)
+		UnitEditorLanceSlotCount[group] = 4;
+	for (int slot = 0; slot < 12; ++slot)
+	{
+		LanceAssignments[slot].style = 6;
+		LanceAssignments[slot].persistentUnitSlot = (RevengeUnitSlot)slot;
+		LanceAssignments[slot].liveUnitSlot = (RevengeUnitSlot)slot;
+		LanceAssignments[slot].pilotId = (RevengePilotId)(slot + 1);
+	}
+	InitializeLanceAssignments(3, 1);
+	for (int slot = 0; slot < 12; ++slot)
+	{
+		assert(LanceAssignments[slot].style == 6);
+		assert(LanceAssignments[slot].persistentUnitSlot == REVENGE_UNIT_SLOT_NONE);
+		assert(LanceAssignments[slot].liveUnitSlot == slot);
+		assert(LanceAssignments[slot].pilotId == slot + 1);
+	}
+
+	button->style = 0;
+	button->persistentUnitSlot = REVENGE_UNIT_SLOT_NONE;
+	button->liveUnitSlot = REVENGE_UNIT_SLOT_NONE;
+	text = ResolvePilotCardText(REVENGE_PILOT_ID_NONE);
+	assert(text.givenName == PilotGivenNameTextTable[0]);
+	assert(text.surname == PilotSurnameTextTable[0]);
+	assert(text.experience[0] == '\0');
+	assert(strcmp(text.gunnery, "Regular") == 0);
+	button->style = 3;
+	text = ResolvePilotCardText(REVENGE_PILOT_ID_NONE);
+	assert(text.surname == PilotSurnameTextTable[3]);
+	text = ResolvePilotCardText(0);
+	assert(text.surname == PilotSurnameTextTable[0]);
+	assert(text.experience == PilotExperienceLabelTextTable[2]);
+	assert(text.gunnery == PilotGunneryLabelTextTable[1]);
+}
+
 static void CheckSignedRecovery(void)
 {
 	static const byte before[] = { 129, 130, 1, 2, 3 };
@@ -136,6 +180,7 @@ int main(void)
 	CheckPilotPool();
 	CheckExperienceMasks();
 	CheckHeatLimits();
+	CheckLateAssignments();
 	CheckSignedRecovery();
 	return 0;
 }

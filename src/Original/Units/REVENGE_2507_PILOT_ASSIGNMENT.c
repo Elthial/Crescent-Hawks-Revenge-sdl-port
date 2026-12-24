@@ -665,6 +665,56 @@ void RefreshPilotAssignmentSlots(
 	DrawLanceAssignmentSlot(0x0000, TRUE, TRUE);
 }
 
+/* 2507:6028-608F indexes consecutive pointer tables at DS:40B3 and DS:40C3.
+ * Experience -1 reads DS:40AF, a non-image pointer to an empty string
+ * in the DOSBox-X campaign. Never dereference it on the host. */
+static const char *PilotCardLabel(int16 index)
+{
+	if (index >= 0 && index < 4)
+		return PilotExperienceLabelTextTable[index];
+	if (index >= 4 && index < 8)
+		return PilotGunneryLabelTextTable[index - 4];
+	return "";
+}
+
+/* Text selection in 2507:5F91-608F, separated for boundary tests. */
+PilotCardText ResolvePilotCardText(int16 pilotId)
+{
+	PilotCardText text = { "", "", "", "" };
+	int16 identity;
+	int16 experience;
+	int16 gunnery;
+
+	if (pilotId == REVENGE_PILOT_ID_NONE)
+	{
+		/* 2507:5F91 sign-extends FFh. DS:1D4C - 4 aliases the
+		 * last four bytes of the exit button at DS:1D48. */
+		const RevengeUnitLanceAssignment *button =
+			&LanceAssignments[REVENGE_LANCE_ASSIGNMENT_COUNT - 1];
+		identity = (int8)button->style;
+		experience = button->persistentUnitSlot;
+		gunnery = button->liveUnitSlot;
+	}
+	else if (pilotId >= 0 && pilotId < REVENGE_PILOT_ROSTER_COUNT)
+	{
+		const RevengePilotRosterRecord *pilot = &PilotRoster[pilotId];
+		identity = pilot->identityId;
+		experience = pilot->experienceIndex;
+		gunnery = pilot->gunneryIndex;
+	}
+	else
+		return text;
+
+	if (identity >= 0 && identity < LANCE_EDITOR_PILOT_NAME_COUNT)
+	{
+		text.givenName = PilotGivenNameTextTable[identity];
+		text.surname = PilotSurnameTextTable[identity];
+	}
+	text.experience = PilotCardLabel(experience);
+	text.gunnery = PilotCardLabel(4 + gunnery - 2);
+	return text;
+}
+
 // 2507:5DBE: draw one pilot portrait card and its identifying text.
 // VERIFIED against ASM 2507:5DBE-6092.
 void DrawPilotSelectionSlot(
@@ -674,16 +724,12 @@ void DrawPilotSelectionSlot(
 {
 	byte *savedRenderTarget;
 	UnitSelectionCard *pilotRecord;
-	RevengePilotRosterRecord *pilot;
+	PilotCardText cardText;
 	int16 leftX;
 	int16 topY;
 	word16 width;
 	byte flags;
 	word16 textColor;
-	int16 pilotId;
-	int16 identityIndex;
-	int16 labelIndex;
-	const char *text;
 
 	HideMouseCursorOverlay();
 	savedRenderTarget = ActiveRenderTarget;
@@ -774,12 +820,9 @@ void DrawPilotSelectionSlot(
 		textColor = LanceEditorLayout.PilotCardTextColor[flags];
 
 	HideMouseCursorOverlay();
-	pilotId = pilotRecord->selectionId;
-	pilot = &PilotRoster[pilotId];
-	identityIndex = pilot->identityId;
-	text = PilotGivenNameTextTable[identityIndex];
+	cardText = ResolvePilotCardText(pilotRecord->selectionId);
 	DrawCenteredClippedText(
-		text,
+		cardText.givenName,
 		0x0000,
 		(word16) (leftX - 0x0001),
 		(word16) (topY + 0x0038),
@@ -788,9 +831,8 @@ void DrawPilotSelectionSlot(
 		0x00);
 
 	topY = (int16) (topY + ActiveFontLineHeight);
-	text = PilotSurnameTextTable[identityIndex];
 	DrawCenteredClippedText(
-		text,
+		cardText.surname,
 		0x0000,
 		(word16) (leftX - 0x0001),
 		(word16) (topY + 0x0038),
@@ -800,10 +842,8 @@ void DrawPilotSelectionSlot(
 
 	topY = (int16) (topY + 0x0047 -
 		ActiveFontLineHeight);
-	labelIndex = pilot->experienceIndex;
-	text = PilotExperienceLabelTextTable[labelIndex];
 	DrawLeftAlignedClippedText(
-		text,
+		cardText.experience,
 		(word16) leftX,
 		(word16) topY,
 		width,
@@ -811,10 +851,8 @@ void DrawPilotSelectionSlot(
 		0x00);
 
 	topY = (int16) (topY + 0x0009);
-	labelIndex = pilot->gunneryIndex - 0x0002;
-	text = PilotGunneryLabelTextTable[labelIndex];
 	DrawLeftAlignedClippedText(
-		text,
+		cardText.gunnery,
 		(word16) leftX,
 		(word16) topY,
 		width,

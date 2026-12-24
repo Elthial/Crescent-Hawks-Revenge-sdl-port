@@ -105,6 +105,15 @@ void PreparePilotSelectionRecords(
 	word16 loadPresentationResources);
 void RunPilotAssignmentEditor(word16 selectionFamily);
 void DrawPilotSelectionScreen(word16 selectionFamily);
+typedef struct PilotCardText
+{
+	const char *givenName;
+	const char *surname;
+	const char *experience;
+	const char *gunnery;
+} PilotCardText;
+
+PilotCardText ResolvePilotCardText(int16 pilotId);
 void DrawPilotSelectionSlot(
 	word16 pilotRecordIndex,
 	word16 redrawBackground,
