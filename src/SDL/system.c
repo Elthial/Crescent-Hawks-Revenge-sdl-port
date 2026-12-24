@@ -220,6 +220,7 @@ void SDLBackend_InitializeDOSMemoryArena(void)
 #define REGISTER_DATA_OBJECT(object, offset) \
 	HostFarPointer_RegisterAt(&(object), sizeof(object), \
 		0x3A6A0000UL + (offset))
+	REGISTER_DATA_OBJECT(RuntimeStartupFlag, 0x0081);
 	REGISTER_DATA_OBJECT(TacticalSelectedUnitIndex, 0x03DC);
 	REGISTER_DATA_OBJECT(PrimaryStatusRow, 0x2F3A);
 	REGISTER_DATA_OBJECT(SecondaryStatusRow, 0x2F3C);

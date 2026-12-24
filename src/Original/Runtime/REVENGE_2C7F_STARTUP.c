@@ -105,6 +105,9 @@ void InitializeGame(void)
 	// adapter slot 05h, installs the keyboard handlers, prints the banner,
 	// validates MEDIA.CFG and free memory, loads both fonts, allocates the two
 	// working screen buffers, selects video memory, and starts music timing.
+	/* Initial far callbacks in the original data segment. */
+	ResourceErrorDisplayCallback = DisplayResourceError; /* DS:5FBE */
+	ResourceErrorDismissCallback = DisplayFatalDiskError; /* DS:5FC2 */
 	SavedBIOSVideoMode = GetCurrentBIOSVideoMode();
 	SetVideoModeForAdapter(0x05);
 	StartupInputMode = 0x0201;
@@ -320,7 +323,7 @@ word16 LoadMediaConfiguration(void)
 	// V: Load MEDIA.CFG (maximum C8h bytes), split it into lines, uppercase
 	// each key, and dispatch VIDEO, MUSIC, SOUND, and INPUTDEVICE values
 	// through the four callbacks in ConfigOptionHandlerTable.
-	char configLine[0x28];
+	char configLine[0x28 + 1]; /* Host terminator for a full DOS line. */
 	word16 configurationValid = TRUE;
 	word16 configFileHandle = (word16) CRT_OpenFile(
 		MediaConfigurationFileName, 0x8001, 0x00);
@@ -359,6 +362,7 @@ word16 LoadMediaConfiguration(void)
 				CRT_CloseFile(configFileHandle);
 				/* DOS can address this SS buffer directly. Register its complete
 				 * extent while the preserved far strtok cursor traverses it. */
+				configLine[0x28] = 0;
 				HostFarPointer_Register(configLine, sizeof(configLine));
 				word16 continueParsing = TRUE;
 				while (continueParsing != FALSE)
@@ -368,11 +372,16 @@ word16 LoadMediaConfiguration(void)
 					{
 						if (lineLength >= 0x28 || continueParsing == FALSE)
 							break;
+						/* 2C7F:055F tests the count before DEC. Avoid the
+						 * unused fetch beyond the host buffer at EOF. */
+						if (bytesRemaining == 0x00)
+						{
+							continueParsing = FALSE;
+							break;
+						}
 						int16 character = (int16) *readCursor++;
 						--bytesRemaining;
-						if (bytesRemaining == 0x00)
-							continueParsing = FALSE;
-						else if (character == '\n')
+						if (character == '\n')
 						{
 							configLine[lineLength] = '\0';
 							lineLength = 0x28;
@@ -385,6 +394,12 @@ word16 LoadMediaConfiguration(void)
 					{
 						char *optionName = FarStringTokenize(
 							configLine, MediaConfigAssignmentDelimiter);
+						if (!optionName)
+						{
+							DOS_PrintString(MediaConfigurationErrorText);
+							configurationValid = FALSE;
+							break;
+						}
 						UppercaseStringInPlace(optionName);
 						int16 handlerIndex = 0x00;
 						word16 searchingForHandler = TRUE;
@@ -435,6 +450,11 @@ uint16 ApplyVideoConfigOption(void)
 	// V: VIDEO handler from ConfigOptionHandlerTable.
 	char *optionValue = FarStringTokenize(
 		NULL, VideoConfigTokenDelimiters);
+	if (!optionValue)
+	{
+		DOS_PrintString(MediaConfigurationErrorText);
+		return FALSE;
+	}
 	UppercaseStringInPlace(optionValue);
 	uint16 optionAccepted = TRUE;
 	word16 optionIndex = 0x00;
@@ -473,6 +493,11 @@ uint16 ApplyMusicConfigOption(void)
 	// V: MUSIC handler from ConfigOptionHandlerTable.
 	char *optionValue = FarStringTokenize(
 		NULL, MusicConfigTokenDelimiters);
+	if (!optionValue)
+	{
+		DOS_PrintString(MediaConfigurationErrorText);
+		return FALSE;
+	}
 	UppercaseStringInPlace(optionValue);
 	uint16 optionAccepted = TRUE;
 	word16 optionIndex = 0x00;
@@ -509,6 +534,11 @@ uint16 ApplySoundConfigOption(void)
 	// a following hexadecimal hardware parameter; drivers without one use 1.
 	char *optionValue = FarStringTokenize(
 		NULL, SoundConfigTokenDelimiters);
+	if (!optionValue)
+	{
+		DOS_PrintString(MediaConfigurationErrorText);
+		return FALSE;
+	}
 	UppercaseStringInPlace(optionValue);
 	uint16 optionAccepted = TRUE;
 	word16 optionIndex = 0x00;
@@ -526,6 +556,11 @@ uint16 ApplySoundConfigOption(void)
 			{
 				char *parameterText = FarStringTokenize(
 					NULL, SoundParameterTokenDelimiters);
+				if (!parameterText)
+				{
+					DOS_PrintString(MediaConfigurationErrorText);
+					return FALSE;
+				}
 				UppercaseStringInPlace(parameterText);
 				SoundDriverNumericParameter = ParseHexValue(parameterText);
 			}
@@ -553,6 +588,11 @@ uint16 ApplyInputDeviceConfigOption(void)
 	// V: INPUTDEVICE handler from ConfigOptionHandlerTable.
 	char *optionValue = FarStringTokenize(
 		NULL, InputConfigTokenDelimiters);
+	if (!optionValue)
+	{
+		DOS_PrintString(MediaConfigurationErrorText);
+		return FALSE;
+	}
 	UppercaseStringInPlace(optionValue);
 	uint16 optionAccepted = TRUE;
 	word16 optionIndex = 0x00;

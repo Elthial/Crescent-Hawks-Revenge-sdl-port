@@ -34,6 +34,14 @@ int main(void)
 	};
 	word16 index;
 
+	/* Exercise the image defaults before replacing the callbacks. */
+	RunExitHandlersAndTerminate(0x0001);
+	if (capturedExitCode != 1 || callCount != 1 || callOrder[0] != 7)
+		return 1;
+	RuntimeTerminationHook();
+	if (RuntimeStartupFlag != 0)
+		return 1;
+	callCount = 0;
 	ExitHandlerCount = 0x0003;
 	ExitHandlerTable[0x00] = ExitHandler0;
 	ExitHandlerTable[0x01] = ExitHandler1;

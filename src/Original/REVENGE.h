@@ -685,6 +685,8 @@ word16 CanOpenFileForRead(const char *path);
 void DeleteFileIgnoringErrors(char *filePath);
 word16 CanOpenFileForWrite(const char *path);
 word16 GetResourceDriveMask(char *path);
+void DisplayResourceError(void);
+void DisplayFatalDiskError(void);
 void ReleaseCachedResources(void);
 void InitializeResourceCache(void);
 word16 IsResourceCached(char *path);

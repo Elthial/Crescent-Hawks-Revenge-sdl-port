@@ -58,6 +58,7 @@ set(CHR_ORIGINAL_SOURCES
     src/Original/Graphics/REVENGE_3365_CLIPPED_PRIMITIVES.c
     src/Original/Graphics/REVENGE_337C_RECTANGLE_OUTLINE.c
     src/Original/Graphics/REVENGE_3386_FRAME_TILES.c
+    src/Original/Resources/REVENGE_3390_RESOURCE_DIALOG.c
     src/Original/Resources/REVENGE_3390_RESOURCE_STREAM.c
     src/Original/Graphics/REVENGE_3471_RECTANGLE_FILL.c
     src/Original/Text/REVENGE_3477_FONT.c

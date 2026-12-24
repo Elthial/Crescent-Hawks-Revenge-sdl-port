@@ -74,10 +74,22 @@ word16 FailedAllocationSizeHigh;
 ResourceFileRuntime ResourceFiles;
 word16 ExitHandlerCount;
 OriginalExitHandler ExitHandlerTable[0x20];
-OriginalExitHandler RuntimeExitHook1;
-OriginalExitHandler RuntimeExitHook2;
-OriginalExitHandler RuntimeExitHook3;
-OriginalExitHandler RuntimeTerminationHook;
+/* DS:700A, 700E and 7012 all point at the RETF at 38C6:000F. */
+static void EmptyRuntimeExitHook(void)
+{
+}
+
+/* 0800:019F clears the startup word set at DS:0081 before returning. */
+word16 RuntimeStartupFlag = 0xFFFF; /* 0800:0025 */
+static void ClearRuntimeStartupFlag(void)
+{
+	RuntimeStartupFlag = 0;
+}
+
+OriginalExitHandler RuntimeExitHook1 = EmptyRuntimeExitHook;
+OriginalExitHandler RuntimeExitHook2 = EmptyRuntimeExitHook;
+OriginalExitHandler RuntimeExitHook3 = EmptyRuntimeExitHook;
+OriginalExitHandler RuntimeTerminationHook = ClearRuntimeStartupFlag;
 DOS_InterruptHandler SavedDivideErrorHandler;
 DOS_InterruptHandler SavedOverflowHandler;
 DOS_InterruptHandler SavedBoundsHandler;
