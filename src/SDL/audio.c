@@ -12,14 +12,17 @@ enum
     AudioSampleRate = 0xBB80,
     AudioQueueCapacity = 0x20000,
     AudioChunkSampleCount = 0x0200,
-    SpeakerAmplitude = 0x2000,
+    BitstreamAmplitude = 0x2000,
+    SpeakerRate = 65536,
+    SpeakerHigh = 10000,
+    SpeakerCutoffHz = 10000,
     SpeakerQueueCapacity = 0x2000,
 	MIDIEnvelopeMaximum = 0xFFFF,
 	MIDIEnvelopeAttackStep = 0x0100,
 	MIDIEnvelopeReleaseStep = 0x0040
 };
 
-#define MIDI_TWO_PI 6.28318530717958647692
+#define AUDIO_TWO_PI 6.28318530717958647692
 
 typedef struct MIDIVoice
 {
@@ -46,9 +49,21 @@ static size_t digitalQueueCount;
 static uint16 speakerDivisor = 0x0000;
 static uint16 digitalSampleRate = 0x1F40;
 static uint32 digitalOutputPhase;
-static uint64_t speakerPhase;
+
+/* The speaker is a single continuous output. Its phase and filter history
+ * advance on the audio thread, including through rests and buffer boundaries. */
+static struct
+{
+    uint32 untilEdge;
+    bool high;
+    double level;
+    double lowpass[3];
+    double previous;
+    uint32 resamplePhase;
+    double bias;
+} speaker;
 static byte speakerEnabled;
-static int16_t speakerQueue[SpeakerQueueCapacity];
+static uint32 speakerQueue[SpeakerQueueCapacity];
 static size_t speakerRead;
 static size_t speakerCount;
 static uint32 speakerRemainder;
@@ -205,7 +220,7 @@ static int16_t NextMIDISample(void)
 				double modulator;
 
 				carrierPhase = (double)midiVoices[voice].phase
-					* MIDI_TWO_PI / 4294967296.0;
+					* AUDIO_TWO_PI / 4294967296.0;
 				modulationIndex = 0.15
 					+ (double)(midiVoices[voice].program & 0x07) * 0.08;
 				modulator = sin(carrierPhase * 0x02) * modulationIndex;
@@ -227,23 +242,104 @@ static int16_t NextMIDISample(void)
     return (int16_t)mixedSample;
 }
 
-static int16_t NextToneSample(void)
+/* Zero in the queue means gate off. PIT count zero represents 65536. */
+static uint32 CurrentSpeakerCount(void)
 {
-    uint64_t period;
-    int16_t sample;
-
-    if (speakerEnabled == FALSE)
-        return 0x0000;
-    period = (uint64_t)AudioSampleRate
-        * (speakerDivisor == 0x0000 ? 0x10000UL : speakerDivisor);
-    sample = speakerPhase < period / 0x02
-        ? SpeakerAmplitude : -SpeakerAmplitude;
-    speakerPhase = (speakerPhase + PIT_INPUT_FREQUENCY_HZ) % period;
-    return sample;
+    if (!speakerEnabled)
+        return 0;
+    return speakerDivisor ? speakerDivisor : 65536u;
 }
 
-/* A device buffer can span several IRQs. Preserve each decoded interval,
- * including rests, before another PIT write replaces the current divisor.
+/* Integrate the finite rise/fall across part of a 65536 Hz sample.
+ * The DOSBox-X reference takes about 7.43 us for a full excursion. */
+static double SpeakerArea(double target, double duration)
+{
+    const double riseTime = 7.43e-6 * SpeakerRate;
+    double delta = target - speaker.level;
+    double ramp = fabs(delta) * (riseTime / SpeakerHigh);
+    double elapsed = ramp < duration ? ramp : duration;
+    double start = speaker.level;
+
+    if (ramp <= duration)
+        speaker.level = target;
+    else
+        speaker.level += delta * (duration / ramp);
+    return (start + speaker.level) * 0.5 * elapsed
+        + target * (duration - elapsed);
+}
+
+static void AdvanceSpeakerSource(uint32 count)
+{
+    /* Time units are 1 / SpeakerRate of a PIT clock. A mode 3 reload
+     * takes effect at the next edge. Raising the gate starts high. */
+    const uint32 halfPeriod = count * (SpeakerRate / 2u);
+    uint32 remaining = PIT_INPUT_FREQUENCY_HZ;
+    double value = 0;
+
+    if (count == 0)
+    {
+        speaker.untilEdge = 0;
+        value = SpeakerArea(0, 1);
+    }
+    else
+    {
+        if (!speaker.untilEdge)
+        {
+            speaker.high = true;
+            speaker.untilEdge = halfPeriod;
+        }
+        while (remaining)
+        {
+            uint32 span = remaining < speaker.untilEdge
+                ? remaining : speaker.untilEdge;
+            value += SpeakerArea(speaker.high ? SpeakerHigh : 0,
+                (double)span / PIT_INPUT_FREQUENCY_HZ);
+            remaining -= span;
+            speaker.untilEdge -= span;
+            if (!speaker.untilEdge)
+            {
+                speaker.high = !speaker.high;
+                speaker.untilEdge = halfPeriod;
+            }
+        }
+    }
+
+    /* Three cascaded RC stages before conversion to the output rate. */
+    const double alpha =
+        1.0 / (1.0 + SpeakerRate / (AUDIO_TWO_PI * SpeakerCutoffHz));
+    for (int i = 0; i < 3; ++i)
+    {
+        speaker.lowpass[i] += alpha * (value - speaker.lowpass[i]);
+        /* Avoid subnormal arithmetic during long silent intervals. */
+        if (speaker.lowpass[i] < 1e-10)
+            speaker.lowpass[i] = 0;
+        value = speaker.lowpass[i];
+    }
+}
+
+static int16_t RenderSpeakerSample(uint32 count)
+{
+    speaker.resamplePhase += SpeakerRate;
+    while (speaker.resamplePhase >= AudioSampleRate)
+    {
+        speaker.resamplePhase -= AudioSampleRate;
+        speaker.previous = speaker.lowpass[2];
+        AdvanceSpeakerSource(count);
+    }
+    double sample = speaker.previous + (speaker.lowpass[2] - speaker.previous)
+        * speaker.resamplePhase / AudioSampleRate;
+
+    /* Remove the unipolar drive's DC component over one second. Apply
+     * this only to the speaker so PCM and MIDI keep their existing mix. */
+    sample -= speaker.bias;
+    speaker.bias += sample / AudioSampleRate;
+    if (speaker.bias < 1e-10)
+        speaker.bias = 0;
+    return (int16_t)sample;
+}
+
+/* Queue one gate/count snapshot per output frame. A device buffer can
+ * span several IRQs, and the filter must also run during unqueued silence.
  * SDL mutexes are recursive, so the decoder can use the normal port calls. */
 void SDLBackend_ServiceSpeakerEffectTick(void)
 {
@@ -271,7 +367,7 @@ void SDLBackend_ServiceSpeakerEffectTick(void)
                 --speakerCount;
             }
             speakerQueue[(speakerRead + speakerCount) % SpeakerQueueCapacity] =
-                NextToneSample();
+                CurrentSpeakerCount();
             ++speakerCount;
         }
     }
@@ -279,22 +375,22 @@ void SDLBackend_ServiceSpeakerEffectTick(void)
         SDL_UnlockMutex(audioMutex);
 }
 
-static int16_t NextSpeakerSample(void)
+static uint32 NextSpeakerCount(void)
 {
     if (speakerCount == 0)
     {
         effectPrimed = false;
-        return effectActive ? 0 : NextToneSample();
+        return effectActive ? 0 : CurrentSpeakerCount();
     }
     /* Allow one device request to accumulate. Always drain a finished
      * effect, even if it is shorter than the initial buffer. */
     if (!effectPrimed && effectActive && speakerCount < 2 * AudioChunkSampleCount)
         return 0;
     effectPrimed = true;
-    int16_t sample = speakerQueue[speakerRead];
+    uint32 count = speakerQueue[speakerRead];
     speakerRead = (speakerRead + 1) % SpeakerQueueCapacity;
     --speakerCount;
-    return sample;
+    return count;
 }
 
 void SDLBackend_MixAudio(int16 *samples, int sampleCount)
@@ -303,7 +399,8 @@ void SDLBackend_MixAudio(int16 *samples, int sampleCount)
         SDL_LockMutex(audioMutex);
     for (int sample = 0; sample < sampleCount; ++sample)
     {
-        int32_t mixedSample = (int32_t)NextSpeakerSample() + NextMIDISample();
+        int32_t mixedSample = (int32_t)RenderSpeakerSample(NextSpeakerCount())
+            + NextMIDISample();
         if (digitalQueueCount != 0)
         {
             mixedSample += digitalQueue[digitalQueueRead];
@@ -384,7 +481,8 @@ void SDLBackend_CloseAudio(void)
     speakerRead = 0;
     speakerCount = 0;
     speakerRemainder = 0;
-    speakerPhase = 0;
+    memset(&speaker, 0, sizeof(speaker));
+    speakerDivisor = 0;
     effectActive = false;
     effectPrimed = false;
     speakerControlState = 0x00;
@@ -419,14 +517,9 @@ void SDLBackend_SilencePCSpeaker(void)
 
 void SDLBackend_WritePCSpeakerPITDivisor(uint16 divisor)
 {
-    uint64_t period;
-
     if (audioMutex != NULL)
         SDL_LockMutex(audioMutex);
     speakerDivisor = divisor;
-    period = (uint64_t)AudioSampleRate
-        * (divisor == 0x0000 ? 0x10000UL : divisor);
-    speakerPhase %= period;
     if (audioMutex != NULL)
         SDL_UnlockMutex(audioMutex);
 }
@@ -479,7 +572,7 @@ void SDLBackend_WritePCSpeakerBitstream(
         digitalQueue[writeOffset] =
             (sampleData[sourceBit >> 0x03]
                 & (0x01 << (sourceBit & 0x07))) != 0x00
-            ? SpeakerAmplitude : -SpeakerAmplitude;
+            ? BitstreamAmplitude : -BitstreamAmplitude;
         ++digitalQueueCount;
     }
     SDL_UnlockMutex(audioMutex);

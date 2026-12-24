@@ -60,6 +60,7 @@ static void TestBufferedEffect(void)
 {
     int16 samples[1024];
     int transitions[2] = { 0, 0 };
+    double energy = 0;
 
     /* Effect 08h changes divisor halfway through six audible ticks.
      * A single 1024-frame callback can arrive after both tones ended. */
@@ -72,13 +73,51 @@ static void TestBufferedEffect(void)
     /* floor(6 * 4096 * 48000 / 1193182) = 988 frames. */
     for (int i = 0; i < 988; ++i)
     {
-        assert(samples[i] != 0);
-        if (i % 494 && samples[i] != samples[i - 1])
+        /* The filtered edges cross midpoint once per half-cycle. */
+        double centered = samples[i] - 5000.0;
+        energy += centered * centered;
+        if (i % 494 && (samples[i] > 5000) != (samples[i - 1] > 5000))
             ++transitions[i / 494];
     }
     assert(transitions[0] >= 134 && transitions[0] <= 135);
     assert(transitions[1] >= 128 && transitions[1] <= 130);
-    for (int i = 988; i < 1024; ++i)
+    /* DOSBox-X effect 08h has about 1812 AC RMS at 48 kHz. The gate
+     * closes at frame 988, followed by the filter tail and DC recovery. */
+    assert(energy / 988 > 1750 * 1750 && energy / 988 < 1875 * 1875);
+    assert(samples[987] > 1000);
+    assert(samples[1023] > -110 && samples[1023] < -90);
+    SDLBackend_CloseAudio();
+}
+
+static void TestSpeakerResponse(void)
+{
+    int16 samples[128];
+
+    /* Start with a 24-frame half-period. A new count written ten
+     * frames in must wait for that first edge before taking effect. */
+    SDLBackend_WritePCSpeakerPITDivisor(1193);
+    SDLBackend_EnablePCSpeaker();
+    SDLBackend_MixAudio(samples, 10);
+    SDLBackend_WritePCSpeakerPITDivisor(596);
+    SDLBackend_MixAudio(samples + 10, 118);
+    assert(samples[0] > 0 && samples[0] < 1000);
+    assert(samples[2] > 4000 && samples[2] < 5000);
+    assert(samples[15] > 9900 && samples[15] <= 10000);
+    assert(samples[23] > 9900);
+    assert(samples[32] < 200);
+    assert(samples[44] > 9700);
+
+    SDLBackend_SilencePCSpeaker();
+    SDLBackend_MixAudio(samples, 128);
+    int16 tail = samples[127];
+    assert(tail < 0);
+    for (int block = 0; block < 375; ++block)
+        SDLBackend_MixAudio(samples, 128);
+    /* One second of silence leaves about 37 percent of the DC offset. */
+    assert(samples[127] >= tail * 0.37 - 1 && samples[127] <= tail * 0.37 + 1);
+    SDLBackend_CloseAudio();
+    SDLBackend_MixAudio(samples, 128);
+    for (int i = 0; i < 128; ++i)
         assert(samples[i] == 0);
 }
 
@@ -87,5 +126,6 @@ int main(void)
     TestSpeakerTable();
     TestSpeakerWaits();
     TestBufferedEffect();
+    TestSpeakerResponse();
     return 0;
 }
