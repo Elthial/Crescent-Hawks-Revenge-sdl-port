@@ -8,6 +8,9 @@ struct DigitalWeaponEffectRecord;
 struct DigitalSoundEntryRecord;
 struct FarHeapBlockHeader;
 struct PresentationMessageRecord;
+struct RevengeCampaignSnapshot;
+
+void OriginalData_RepairLegacyPilotCount(struct RevengeCampaignSnapshot *snapshot);
 
 byte *OriginalData_DigitalSoundDataAt(word16 dataSegmentOffset);
 word16 *OriginalData_DigitalSoundDriverDescriptorOffsets(void);

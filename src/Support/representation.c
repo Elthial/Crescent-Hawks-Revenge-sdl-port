@@ -2,6 +2,29 @@
 #include "revenge/original_data.h"
 #include "revenge/representation.h"
 
+/* Older SDL saves wrote a separate zero-initialised count at DS:19B2
+ * even when the DS:19B3 pool still had pilots. DOS removes entries from
+ * the end, marking each vacated slot FFh. Recover only that inconsistent
+ * state in memory, before the campaign consumes the saved count. */
+void OriginalData_RepairLegacyPilotCount(RevengeCampaignSnapshot *snapshot)
+{
+	if (snapshot->state1B8E != 0)
+		return;
+
+	byte remaining = 0;
+	while (remaining < sizeof(snapshot->state1BAD) &&
+		snapshot->state1BAD[remaining] != 0xFF)
+	{
+		if (snapshot->state1BAD[remaining] >= sizeof(PilotPortraitIndexById))
+			return;
+		++remaining;
+	}
+	for (byte i = remaining; i < sizeof(snapshot->state1BAD); ++i)
+		if (snapshot->state1BAD[i] != 0xFF)
+			return;
+	snapshot->state1B8E = remaining;
+}
+
 byte *OriginalData_DigitalSoundDataAt(word16 dataSegmentOffset)
 {
 	return &DigitalSoundData.Bytes[

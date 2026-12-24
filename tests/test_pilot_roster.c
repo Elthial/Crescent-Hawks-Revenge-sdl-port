@@ -2,6 +2,22 @@
 
 #include <assert.h>
 
+int16 PopRandomPilotId(void);
+
+static void CheckPilotPool(void)
+{
+	assert(CampaignState1B8C == 15 && CampaignState1B8D == 15);
+	assert(CampaignState1B8E == 15 && RandomSelectionPoolCount == 15);
+	CampaignState1B8E = 1;
+	ReplayExtendedCampaignState[0] = 0x1A;
+	assert(PopRandomPilotId() == 0x1A);
+	assert(CampaignState1B8E == 0 && RandomPilotPool[0] == 0xFF);
+	CampaignState1B8E = 1;
+	assert(PopRandomPilotId() == -1);
+	CampaignState1B8E = CampaignState1B8D;
+	assert(RandomSelectionPoolCount == 15);
+}
+
 int main(void)
 {
 	unsigned experience[4] = {0};
@@ -34,5 +50,6 @@ int main(void)
 	assert(PersistentUnitRoster[0].gunneryTargetNumber == 3);
 	assert(PersistentUnitRoster[1].pilotExperience == 3);
 	assert(PersistentUnitRoster[1].gunneryTargetNumber == 2);
+	CheckPilotPool();
 	return 0;
 }

@@ -1,7 +1,32 @@
 #include "Tactical/REVENGE_1A1F_INTERNAL.h"
 void PromoteReserveUnitsForCampaignStage(void);
 
+#include "revenge/representation.h"
+
 #include <assert.h>
+#include <string.h>
+
+static void check_legacy_pilot_count(void)
+{
+	RevengeCampaignSnapshot snapshot = {0};
+	memset(snapshot.state1BAD, 0xFF, sizeof(snapshot.state1BAD));
+	OriginalData_RepairLegacyPilotCount(&snapshot);
+	assert(snapshot.state1B8E == 0);
+	snapshot.state1BAD[0] = 0x1D;
+	snapshot.state1BAD[1] = 0x13;
+	OriginalData_RepairLegacyPilotCount(&snapshot);
+	assert(snapshot.state1B8E == 2 && snapshot.state1BAD[1] == 0x13);
+	snapshot.state1B8E = 1;
+	OriginalData_RepairLegacyPilotCount(&snapshot);
+	assert(snapshot.state1B8E == 1);
+	snapshot.state1B8E = 0;
+	snapshot.state1BAD[3] = 0x1F;
+	OriginalData_RepairLegacyPilotCount(&snapshot);
+	assert(snapshot.state1B8E == 0);
+	snapshot.state1BAD[2] = 0x80;
+	OriginalData_RepairLegacyPilotCount(&snapshot);
+	assert(snapshot.state1B8E == 0);
+}
 
 static void check_saved_coordinates(void)
 {
@@ -86,6 +111,7 @@ static void check_cleared_ground_order(void)
 
 int main(void)
 {
+	check_legacy_pilot_count();
 	check_saved_coordinates();
 	SaveDirectory.raw[1] = 1;
 	SaveDirectory.slots[0].occupied = 1;

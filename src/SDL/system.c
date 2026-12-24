@@ -243,6 +243,9 @@ void SDLBackend_InitializeDOSMemoryArena(void)
 	REGISTER_DATA_OBJECT(InitialCampaignState, 0x1B77);
 	REGISTER_DATA_OBJECT(ForwardCampaignState, 0x1B7E);
 	REGISTER_DATA_OBJECT(ReplayCampaignState, 0x1B85);
+	REGISTER_DATA_OBJECT(CampaignState1B8C, 0x1B8C);
+	REGISTER_DATA_OBJECT(CampaignState1B8D, 0x1B8D);
+	REGISTER_DATA_OBJECT(CampaignState1B8E, 0x1B8E);
 	REGISTER_DATA_OBJECT(InitialExtendedCampaignState, 0x1B8F);
 	REGISTER_DATA_OBJECT(ForwardExtendedCampaignState, 0x1B9E);
 	REGISTER_DATA_OBJECT(ReplayExtendedCampaignState, 0x1BAD);
@@ -264,7 +267,6 @@ void SDLBackend_InitializeDOSMemoryArena(void)
 	REGISTER_DATA_OBJECT(SceneInstructionBaseOffset, 0xA862);
 	REGISTER_DATA_OBJECT(SceneInstructionCursor, 0xA9D9);
 	REGISTER_DATA_OBJECT(ScenarioResourcePathPointer, 0x1554);
-	REGISTER_DATA_OBJECT(RandomSelectionPoolCount, 0x1B8E);
 	REGISTER_DATA_OBJECT(UnitSelectionCards, 0x1BBC);
 	REGISTER_DATA_OBJECT(LanceAssignments, 0x1CCA);
 	REGISTER_DATA_OBJECT(TacticalUpdateDelayReloadTicks, 0x17DA);
@@ -345,6 +347,9 @@ void SDLBackend_InitializeDOSMemoryArena(void)
 	HYDRATE_DATA_OBJECT(InitialCampaignState, 0x1B77);
 	HYDRATE_DATA_OBJECT(ForwardCampaignState, 0x1B7E);
 	HYDRATE_DATA_OBJECT(ReplayCampaignState, 0x1B85);
+	HYDRATE_DATA_OBJECT(CampaignState1B8C, 0x1B8C);
+	HYDRATE_DATA_OBJECT(CampaignState1B8D, 0x1B8D);
+	HYDRATE_DATA_OBJECT(CampaignState1B8E, 0x1B8E);
 	HYDRATE_DATA_OBJECT(InitialExtendedCampaignState, 0x1B8F);
 	HYDRATE_DATA_OBJECT(ForwardExtendedCampaignState, 0x1B9E);
 	HYDRATE_DATA_OBJECT(ReplayExtendedCampaignState, 0x1BAD);
@@ -366,7 +371,6 @@ void SDLBackend_InitializeDOSMemoryArena(void)
 	HYDRATE_DATA_OBJECT(SceneInstructionBaseOffset, 0xA862);
 	HYDRATE_DATA_OBJECT(SceneInstructionCursor, 0xA9D9);
 	HYDRATE_DATA_OBJECT(ScenarioResourcePathPointer, 0x1554);
-	HYDRATE_DATA_OBJECT(RandomSelectionPoolCount, 0x1B8E);
 	HYDRATE_DATA_OBJECT(UnitSelectionCards, 0x1BBC);
 	HYDRATE_DATA_OBJECT(LanceAssignments, 0x1CCA);
 	HYDRATE_DATA_OBJECT(TacticalUpdateDelayReloadTicks, 0x17DA);

@@ -64,6 +64,10 @@ DS:176A  [V] HeatDissipationBySinkCountQ8_8; word table whose entries
          subtracts entry[effectiveHeatSinkCount] from the unit word at +86h.
 DS:197B  [P] SavedScenarioUnitMapX; 24 one-byte unit-slot coordinates copied from 8562.
 DS:1993  [P] SavedScenarioUnitMapY; 24 one-byte unit-slot coordinates copied from 857B.
+DS:19B2  [V] Saved pilot count followed by 15 pool bytes at DS:19B3.
+DS:1B8C  [V] Initial pilot count for restart, 0Fh.
+DS:1B8D  [V] Forward pilot count for replay, initially 0Fh.
+DS:1B8E  [V] CampaignState1B8E and RandomSelectionPoolCount share the active count, initially 0Fh.
 DS:1CCA  [P] UnitLanceAssignmentTable; 13 0x0A-byte records serialized
          in each save and updated when lances compact.
 DS:1D4C  [V] PilotRosterTable; 59 four-byte entries through DS:1E37. Bytes +00 identity/name index, +01 experience index, +02 gunnery index, +03 availability/state. AssignPilotRosterEntryToUnit

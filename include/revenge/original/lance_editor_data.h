@@ -29,8 +29,8 @@ extern byte *SharedGraphicsBackingBuffers[LANCE_EDITOR_GRAPHICS_BUFFER_COUNT];
 #define TrainingScenarioAvailability TrainingScenarioCompletionFlags
 #define RandomUnitTypePool ReplayCampaignState
 #define RandomPilotPool ReplayExtendedCampaignState
+#define RandomSelectionPoolCount CampaignState1B8E
 
-extern byte RandomSelectionPoolCount;
 extern UnitSelectionCard UnitSelectionCards[UNIT_SELECTION_CARD_COUNT];
 extern word16 LanceEditorFirstBriefingPending;
 extern word16 LanceEditorBriefingPresented;

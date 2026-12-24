@@ -831,11 +831,11 @@ int16 PopRandomPilotId(void)
 	int16 pilotId;
 	word16 randomPilotCount;
 
-	randomPilotCount = RandomSelectionPoolCount;
+	randomPilotCount = (word16)(int8)RandomSelectionPoolCount;
 	selectedIndex = (word16) RandomInRangeInclusive(
 		0x0000,
 		(word16) (randomPilotCount - 0x0001));
-	pilotId = RandomPilotPool[selectedIndex];
+	pilotId = (int8)RandomPilotPool[selectedIndex];
 	RandomPilotPool[selectedIndex] =
 		RandomPilotPool[randomPilotCount - 0x0001];
 	RandomPilotPool[randomPilotCount - 0x0001] =

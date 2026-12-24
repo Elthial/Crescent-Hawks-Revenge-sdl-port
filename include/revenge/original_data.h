@@ -334,9 +334,6 @@ extern word16 ModalBackingHeight;
 extern byte ActivePilotListWindowHeight;
 extern byte CommanderListWindowHeight;
 extern byte FallenPilotListWindowHeight;
-extern byte CampaignState1B8C;
-extern byte CampaignState1B8D;
-extern byte CampaignState1B8E;
 extern word16 SaveTransferState;
 #define SavedSaveTransferState (SaveDirectory.transferState)
 extern word16 CampaignScenarioState;

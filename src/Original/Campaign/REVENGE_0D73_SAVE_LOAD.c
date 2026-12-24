@@ -328,6 +328,7 @@ word16 ReadSaveSlot(word16 cachedFileIndex, int16 saveSlot)
 	else
 	{
 		ReadTrackedFile(fileHandle, &SaveCampaignSnapshot, REVENGE_CAMPAIGN_SNAPSHOT_SIZE);
+		OriginalData_RepairLegacyPilotCount(&SaveCampaignSnapshot);
 		ReadTrackedFile(fileHandle, LiveScenarioUnits,
 			(word32) (int32) (int16)
 				(slotByteCount - REVENGE_CAMPAIGN_SNAPSHOT_SIZE));
