@@ -22,7 +22,8 @@ word16 PresentScreenAndMessage(
 	}
 	if (SceneTransitionAbortFlag == FALSE)
 	{
-		if (screenResourceIndex != 0x00FF)
+		/* 0D73:3440 compares the entire word for a message-only screen. */
+		if (screenResourceIndex != 0xFFFF)
 			LoadAndPresentScreen(screenResourceIndex);
 		if (skipWait == FALSE)
 			dismissKey = FlushInputAndWait(

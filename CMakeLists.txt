@@ -150,6 +150,14 @@ if(BUILD_TESTING)
 	add_test(NAME battletech.original_combat_flow
 		COMMAND test_battletech_combat_flow)
 
+	foreach(test_name IN ITEMS scene_jumps map_sight pilot_roster effect_timing campaign_resume)
+		add_executable(test_${test_name} tests/test_${test_name}.c tests/fake_backend.c)
+		target_include_directories(test_${test_name} PRIVATE src/Original src/SDL tests)
+		target_link_libraries(test_${test_name} PRIVATE chr_original_runtime)
+		chr_strict(test_${test_name})
+		add_test(NAME tactical.${test_name} COMMAND test_${test_name})
+	endforeach()
+
 	add_executable(test_game_clock
 		tests/test_game_clock.c
 		tests/fake_backend.c)

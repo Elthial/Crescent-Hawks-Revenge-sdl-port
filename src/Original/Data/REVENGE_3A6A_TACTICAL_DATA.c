@@ -185,14 +185,30 @@ const char *CombatRatingDescriptionTable[0x07] =
 RevengeUnitRecord PersistentUnitRoster[0x18];
 RevengeUnitRecord LiveScenarioUnits[0x18];
 RevengeUnitRecord BlankUnitRecord;
-byte SavedScenarioUnitMapX[0x18];
-byte SavedScenarioUnitMapY[0x18];
 byte ScenarioUnitMapX[0x18];
 byte ScenarioUnitMapY[0x18];
 byte ScenarioUnitFacing[0x18];
 byte CampaignClockState[0x03];
 byte SavedCampaignClockState[0x03];
-RevengePilotRosterRecord PilotRoster[REVENGE_PILOT_ROSTER_COUNT];
+/* DS:1D4C-1E37. Identity, experience, gunnery target and mutable availability. */
+RevengePilotRosterRecord PilotRoster[REVENGE_PILOT_ROSTER_COUNT] =
+{
+	{  0, 2, 3, 0 }, {  1, 3, 2, 0 }, {  2, 1, 3, 0 }, {  3, 0, 4, 0 },
+	{  4, 1, 3, 0 }, {  5, 3, 3, 0 }, {  6, 2, 3, 0 }, {  7, 1, 3, 0 },
+	{  8, 2, 2, 0 }, {  9, 1, 3, 0 }, { 10, 0, 4, 0 }, { 11, 3, 2, 0 },
+	{ 12, 1, 4, 0 }, { 13, 1, 3, 0 }, { 14, 2, 3, 0 }, { 15, 1, 3, 0 },
+	{ 16, 1, 4, 0 }, { 17, 0, 4, 0 }, { 18, 3, 4, 0 }, { 19, 0, 2, 0 },
+	{ 20, 1, 3, 0 }, { 21, 2, 4, 0 }, { 22, 3, 2, 0 }, { 23, 0, 3, 0 },
+	{ 24, 1, 4, 0 }, { 25, 2, 2, 0 }, { 26, 3, 3, 0 }, { 27, 0, 4, 0 },
+	{ 28, 1, 2, 0 }, { 29, 2, 3, 0 }, { 30, 3, 4, 0 }, { 31, 0, 2, 0 },
+	{ 32, 3, 2, 0 }, { 33, 2, 3, 0 }, { 34, 3, 2, 0 }, { 35, 2, 3, 0 },
+	{ 36, 1, 3, 0 }, { 37, 2, 2, 0 }, { 38, 3, 3, 0 }, { 39, 1, 4, 0 },
+	{ 40, 1, 2, 0 }, { 41, 3, 2, 0 }, { 42, 3, 3, 0 }, { 43, 2, 3, 0 },
+	{ 44, 3, 3, 0 }, { 45, 3, 2, 0 }, { 46, 3, 3, 0 }, { 47, 2, 4, 0 },
+	{ 48, 3, 3, 0 }, { 49, 2, 3, 0 }, { 50, 2, 4, 0 }, { 51, 1, 3, 0 },
+	{ 52, 0, 4, 0 }, { 53, 3, 3, 0 }, { 54, 3, 2, 0 }, { 55, 3, 4, 0 },
+	{ 56, 3, 3, 0 }, { 57, 3, 3, 0 }, { 58, 3, 2, 0 },
+};
 RevengeUnitLanceAssignment
 	LanceAssignments[REVENGE_LANCE_ASSIGNMENT_COUNT];
 const byte ScenarioLanceAllegianceTable[0x08][0x03] = {
@@ -212,9 +228,6 @@ int16 ScenarioUnitFifteenState;
 word16 ScenarioUnitFourteenEnabled;
 word16 EjectedPilotRosterState;
 word16 ScenarioUnitThirteenEnabled;
-byte CampaignUnitThirteenAvailabilityFlag;
-byte CampaignUnitFifteenOverrideFlag;
-byte CampaignUnitFourteenAvailabilityFlag;
 byte StoryUnitDeployedFlag;
 byte SelectedSaveSlotIndex;
 byte SaveLoadMenuDefaultSelection;
@@ -242,7 +255,6 @@ byte CampaignState1B8C;
 byte CampaignState1B8D;
 byte CampaignState1B8E;
 word16 SaveTransferState;
-word16 SavedSaveTransferState;
 word16 CampaignScenarioState;
 byte ReplayScenarioRequested;
 byte CampaignMenuRequested;
@@ -267,14 +279,6 @@ word16 TacticalCursorMapY;
 word16 LastOverviewNoticeHour;
 word16 TacticalOverviewRuntimeState;
 byte PrimaryLanceResourceCode;
-word16 TacticalMapNegativeStridePrimary;
-word16 TacticalMapPositiveStridePrimary;
-word16 TacticalMapPositiveStrideSecondary;
-word16 TacticalMapNegativeStrideSecondary;
-word16 TacticalMapNegativeStrideTertiary;
-word16 TacticalMapPositiveStrideTertiary;
-word16 TacticalMapPositiveStrideQuaternary;
-word16 TacticalMapNegativeStrideQuaternary;
 byte UnitEditorAllegiance;
 word16 UnitEditorScenarioGroupCount;
 word16 UnitEditorScenarioCardCount;
@@ -325,12 +329,14 @@ byte *TacticalOverviewMapBuffer;
 byte *PackedTerrainDamageMap;
 byte *ActiveTerrainDamageByte;
 byte *TerrainDamageCapabilityTable;
+/* DS:2ECE-2ED9. The leftmost cell uses the high pair of bits,
+ * matching the staged damage queue and the map resource. */
 const byte TerrainDamageCellIncrementMask[0x04] =
-	{ 0x01, 0x04, 0x10, 0x40 };
+	{ 0x40, 0x10, 0x04, 0x01 };
 const byte TerrainDamageExtractMask[0x04] =
-	{ 0x03, 0x0C, 0x30, 0xC0 };
+	{ 0xC0, 0x30, 0x0C, 0x03 };
 const byte TerrainDamageShift[0x04] =
-	{ 0x00, 0x02, 0x04, 0x06 };
+	{ 0x06, 0x04, 0x02, 0x00 };
 const byte TerrainDamageCellOccupiedMask[0x04] =
 	{ 0xC0, 0x30, 0x0C, 0x03 };
 const byte TerrainDamageStageIncrement[0x04] =

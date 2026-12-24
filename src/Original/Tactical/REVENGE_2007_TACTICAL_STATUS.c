@@ -98,7 +98,7 @@ void RefreshTacticalOverview(void);
 // tactical display permits it, and let active DS:810C animation records spread
 // to adjacent cells or expire. The queue stores word pairs: packed damage-map
 // byte index followed by the two-bit subcell index.
-// Verified against 2007:042A-064F.
+// 2007:042A-064F with idle damage effects driven by the battle clock.
 void AdvanceTerrainEffects(word16 advanceEffects)
 {
 	if (advanceEffects != FALSE)
@@ -140,7 +140,9 @@ void AdvanceTerrainEffects(word16 advanceEffects)
 		}
 	}
 
-	if (TacticalOverviewViewportDirty == 0x00)
+	/* Idle projectile and map-edge steps are scheduled by the battle loop.
+	 * Keep the original order on the frame which moves units. */
+	if (advanceEffects != FALSE && TacticalOverviewViewportDirty == 0x00)
 		AdvanceMapEdgeEffects();
 
 	if (advanceEffects != FALSE)
@@ -187,7 +189,8 @@ void AdvanceTerrainEffects(word16 advanceEffects)
 	}
 
 	AdvanceImpactSpriteAnimations();
-	AdvanceTacticalProjectiles();
+	if (advanceEffects != FALSE)
+		AdvanceTacticalProjectiles();
 }
 
 // 2007:0846: void QueueTacticalImpactVisual(

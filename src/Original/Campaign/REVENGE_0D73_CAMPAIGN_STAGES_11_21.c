@@ -545,9 +545,11 @@ int16 RunCampaignStage20(void)
 	ShowStoryMessage(0x00AF);
 	PresentScreenAndMessage(0x0006, 0x00B0);
 	ShowScenarioMessage(0x00B1);
+	/* 0D73:1FD0-1FF1 reads the directory before setting the unlock.
+	 * Reading it afterwards would restore the previous locked state. */
+	ReadSaveSlot(0x0044, 0x0000);
 	SaveTransferState = 0x8000;
 	SavedSaveTransferState = SaveTransferState;
-	ReadSaveSlot(0x0044, 0x0000);
 	WriteSaveSlot(0x0044, 0x0000);
 	PendingCampaignStageDelta = TRUE;
 	return TRUE;

@@ -141,6 +141,8 @@ void RedrawTacticalStatusPanel(void);
 
 // Assembly-verified tactical icon resource helpers.
 void RebuildTacticalViewport(void);
+word16 AdvancePendingTacticalEffect(word16 *remaining, word16 drawProjectile);
+void AdvanceTacticalProjectiles(void);
 void UpdateTacticalFrame(word16 inputAction, word16 advanceUnits);
 void InitializeTacticalUnitRuntime(void);
 void LoadTacticalScenarioResources(byte scenarioCode);
@@ -185,23 +187,23 @@ void CreateRandomAreaImpact(
 RevengeUnitRecord *GetPersistentUnitRecord(word16 unitIndex);
 #define GetUnitRouteRecord(unitIndex) (&SceneUnitRoutes[(unitIndex)])
 #define ReadSceneByte() NEXT_SCENE_BYTE()
-#define ReadSceneWord() \
-	((word16)(NEXT_SCENE_BYTE() | ((word16)NEXT_SCENE_BYTE() << 0x08)))
-#define JumpToSceneOffset(sceneOffset) \
+/* 1A1F:2D96 reads both bytes through the old far cursor before loading DS. */
+#define JumpToSceneTarget() \
 	do \
 	{ \
+		byte low = ReadSceneByte(); \
+		byte high = ReadSceneByte(); \
 		SceneInstructionCursor.segment = SCENE_DATA_SEGMENT; \
-		SceneInstructionCursor.offset = \
-			0x71A8 \
-			+ SceneInstructionBaseOffset \
-			+ (sceneOffset); \
+		SceneInstructionCursor.offset = (word16)(0x71A8 \
+			+ SceneInstructionBaseOffset + (low | (high << 8))); \
 	} while (0)
 #define BranchOrSkipSceneWord(takeBranch) \
 	do \
 	{ \
-		word16 branchOffset = ReadSceneWord(); \
 		if ((takeBranch) != 0x00) \
-			JumpToSceneOffset(branchOffset); \
+			JumpToSceneTarget(); \
+		else \
+			SceneInstructionCursor.offset += 0x02; \
 	} while (0)
 
 

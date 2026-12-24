@@ -100,9 +100,12 @@ int16 ResolveWeaponAttack(
 	{
 		toHitTarget +=
 			(int16) (byte) targetUnit->targetMovementModifier;
-		if (targetUnit->walkMovement == 0x00)
-			toHitTarget -= 0x04;
 	}
+	/* 2D1B:19C4-19F5 also applies the stationary bonus to the
+	 * map-cell pseudo-unit (zero movement modifier and walk speed).
+	 * Keep it separate from the ground-target modifier above. */
+	if (targetUnitIndex == TACTICAL_TARGET_MAP_CELL || targetUnit->walkMovement == 0)
+		toHitTarget -= 0x04;
 
 	if (weaponIndex == WEAPON_SMALL_PULSE_LASER
 		|| weaponIndex == WEAPON_MEDIUM_PULSE_LASER
@@ -194,9 +197,8 @@ int16 ResolveWeaponAttack(
 		if (attackerUnit->damageModel == UNIT_DAMAGE_MODEL_INFANTRY
 			&& attackerUnit->missileUpgradeState != 0x00)
 		{
-			RevengeUnitRecord *missileTarget =
-				&PersistentUnitRoster[targetUnitIndex];
-			missileTarget->currentHeat += INFERNO_MISSILE_HEAT;
+			if (targetUnitIndex != TACTICAL_TARGET_MAP_CELL)
+				targetUnit->currentHeat += INFERNO_MISSILE_HEAT;
 			shotHit = 0x00;
 		}
 		QueueTacticalProjectile(

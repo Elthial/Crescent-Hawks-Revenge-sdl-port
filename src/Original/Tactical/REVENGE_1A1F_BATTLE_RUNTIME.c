@@ -277,20 +277,18 @@ void LoadTacticalMap(word16 mapNumber)
 	mapHeight = mapBuffer[0x02];
 	MapWidth = mapWidth;
 	MapHeight = mapHeight;
-	/* 4184:0901 is the row-stride byte consumed by the graphics-overlay
-	 * terrain builder.  The DOS overlay patches this writable data for the
-	 * active compact MAP payload; keep the reconstructed object synchronized. */
-	TacticalMapRowWidth = (byte)mapWidth;
 
+	/* DS:7A9B and DS:7ABF alias 4184:08FB and 4184:091F. Patch the
+	 * tracer's row steps in the original 1A1F:0594-05AC store order. */
 	negativeMapWidth = (word16) (0x00 - mapWidth);
-	TacticalMapNegativeStrideQuaternary = negativeMapWidth;
-	TacticalMapNegativeStrideTertiary = negativeMapWidth;
-	TacticalMapNegativeStrideSecondary = negativeMapWidth;
-	TacticalMapNegativeStridePrimary = negativeMapWidth;
-	TacticalMapPositiveStrideQuaternary = mapWidth;
-	TacticalMapPositiveStrideTertiary = mapWidth;
-	TacticalMapPositiveStrideSecondary = mapWidth;
-	TacticalMapPositiveStridePrimary = mapWidth;
+	LineSecondaryRowOffset[0x06] = (int16)negativeMapWidth;
+	LineSecondaryRowOffset[0x01] = (int16)negativeMapWidth;
+	LinePrimaryRowOffset[0x07] = (int16)negativeMapWidth;
+	LinePrimaryRowOffset[0x00] = (int16)negativeMapWidth;
+	LineSecondaryRowOffset[0x05] = (int16)mapWidth;
+	LineSecondaryRowOffset[0x02] = (int16)mapWidth;
+	LinePrimaryRowOffset[0x04] = (int16)mapWidth;
+	LinePrimaryRowOffset[0x03] = (int16)mapWidth;
 
 	// Eight signed linear neighbor deltas. The static +/-1 entries at indices
 	// two and six are not rewritten by this procedure.
@@ -312,17 +310,43 @@ void LoadTacticalMap(word16 mapNumber)
 	CloseTrackedFile(mapFileHandle);
 }
 
-// 1A1F:0613: void RunTacticalInteractionLoop(void)
-// Verified against ASM 1A1F:0613-0C32. This deliberately remains one
-// original procedure; the former Rejected session/tick/finalization split is
-// evidence only. The uninitialized enemyForceDefeated stack word is retained
-// pending an execution trace of the game-options exit path.
+/* The DOS loop runs effects on each pass between movement updates.
+ * At the fastest setting (two BIOS ticks) DOSBox-X normally made 32-40
+ * passes. Use a fixed 16 per tick, independent of host presentation rate.
+ * Zero delay retains the single advancing frame, with no idle passes. */
+enum { EFFECT_STEPS_PER_TIMER_TICK = 16 };
+
+/* 1A1F:085C-08DC. Preserve the separate completion request and result.
+ * Treating an enemy defeat as a completion request would turn a victory
+ * into result 3 in the common battle exit path. */
+static void CheckTacticalBattleResult(
+	word16 *completionRequested, word16 *enemyForceDefeated)
+{
+	*enemyForceDefeated = TRUE;
+	for (word16 unitIndex = 0x0C; unitIndex < 0x18; ++unitIndex)
+	{
+		if (PersistentUnitRoster[unitIndex].deploymentState != 0 &&
+			PersistentUnitRoster[unitIndex].walkMovement != 0)
+		{
+			*enemyForceDefeated = FALSE;
+			break;
+		}
+	}
+	if (*enemyForceDefeated != FALSE)
+		TacticalBattleResult = 0x0002;
+	/* Losing unit zero also covers the case of no friendly deployments. */
+	if (PersistentUnitRoster[0].deploymentState == 0)
+		*completionRequested = TRUE;
+}
+
+// 1A1F:0613-0C32 with host-independent scheduling of idle effects.
 void RunTacticalInteractionLoop(void)
 {
 	word16 scanUnitIndex;
 	word16 previousInput;
 	word16 inputAction;
 	word16 savedFrameCountdown;
+	word16 remainingEffects;
 	word16 advanceUnits;
 	word16 completionRequested;
 	word16 enemyForceDefeated = FALSE;
@@ -344,6 +368,7 @@ void RunTacticalInteractionLoop(void)
 	previousInput = 0x0000;
 	completionRequested = 0x0000;
 	TacticalUpdateDelayTicks = TacticalUpdateDelayReloadTicks;
+	remainingEffects = TacticalUpdateDelayTicks * EFFECT_STEPS_PER_TIMER_TICK;
 
 	while (completionRequested == 0x0000 &&
 		TacticalBattleResult == 0x0000)
@@ -404,6 +429,21 @@ void RunTacticalInteractionLoop(void)
 			advanceUnits = FALSE;
 			savedFrameCountdown = 0x0001;
 		}
+		/* Present one projectile step on normal idle frames. Before the
+		 * next move, process outstanding impacts in order without drawing
+		 * intermediate sprites. A lethal impact can end combat here. */
+		if (advanceUnits == FALSE)
+			AdvancePendingTacticalEffect(&remainingEffects, TRUE);
+		else
+		{
+			while (completionRequested == FALSE && TacticalBattleResult == 0 &&
+				AdvancePendingTacticalEffect(&remainingEffects, FALSE))
+			{
+				CheckTacticalBattleResult(&completionRequested, &enemyForceDefeated);
+			}
+			if (completionRequested != FALSE || TacticalBattleResult != 0)
+				break;
+		}
 		UpdateTacticalFrame(
 			(word16)NormalizeNavigationKeyCode((int16)inputAction),
 			advanceUnits);
@@ -456,29 +496,12 @@ void RunTacticalInteractionLoop(void)
 		}
 
 		if (savedFrameCountdown == 0x0000)
-			TacticalUpdateDelayTicks = TacticalUpdateDelayReloadTicks;
-		if (completionRequested == 0x0000)
 		{
-			completionRequested = 0x0001;
-			for (unitIndex = 0x0000; unitIndex < 0x000C; ++unitIndex)
-			{
-				if (PersistentUnitRoster[unitIndex].deploymentState != 0x00)
-					completionRequested = 0x0000;
-			}
-			enemyForceDefeated = 0x0001;
-			for (unitIndex = 0x000C; unitIndex < 0x0018; ++unitIndex)
-			{
-				if (PersistentUnitRoster[unitIndex].deploymentState != 0x00 &&
-					PersistentUnitRoster[unitIndex].walkMovement != 0x00)
-				{
-					enemyForceDefeated = 0x0000;
-				}
-			}
-			if (enemyForceDefeated != 0x0000)
-				TacticalBattleResult = 0x0002;
+			TacticalUpdateDelayTicks = TacticalUpdateDelayReloadTicks;
+			remainingEffects = TacticalUpdateDelayTicks * EFFECT_STEPS_PER_TIMER_TICK;
 		}
-		if (PersistentUnitRoster[0x00].deploymentState == 0x00)
-			completionRequested = 0x0001;
+		if (completionRequested == FALSE)
+			CheckTacticalBattleResult(&completionRequested, &enemyForceDefeated);
 	}
 
 	if (PersistentUnitRoster[0x00].deploymentState == 0x00)
@@ -559,6 +582,9 @@ void RunTacticalInteractionLoop(void)
 		while (TacticalImpactQueueCount != 0x0000 ||
 			TacticalProjectileCount != 0x0000)
 		{
+			/* Post-battle missiles are already disarmed. Drain them even
+			 * with the tactical clock stopped. */
+			AdvanceTacticalProjectiles();
 			UpdateTacticalFrame(0x0000, 0x0000);
 		}
 	}

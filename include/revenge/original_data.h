@@ -3,6 +3,7 @@
 
 #include "revenge/types.h"
 #include "revenge/original/io_data.h"
+#include "revenge/original/campaign_data.h"
 #include "revenge/original/input_data.h"
 #include "revenge/original/resource_data.h"
 #include "revenge/original/scene_data.h"
@@ -155,7 +156,6 @@ extern const int8_t DOSErrorToErrnoTable[0x59];
 extern PITCalibrationState PITCalibration;
 extern word16 VerticalRetraceEdgeMode;
 extern byte *DamagedTerrainSpriteLookup;
-extern byte TacticalMapRowWidth;
 extern byte TacticalEffectOverlayMap[0x00E4];
 extern uint32 GameTimerTicks;
 extern uint32 GameAnimationTicks;
@@ -280,8 +280,10 @@ extern const char *CombatRatingDescriptionTable[0x07];
 extern RevengeUnitRecord PersistentUnitRoster[0x18];
 extern RevengeUnitRecord LiveScenarioUnits[0x18];
 extern RevengeUnitRecord BlankUnitRecord;
-extern byte SavedScenarioUnitMapX[0x18];
-extern byte SavedScenarioUnitMapY[0x18];
+/* DS:197B and 1993 are part of the snapshot at DS:1956. The scene
+ * loader inherits these coordinates wherever its header specifies FFh. */
+#define SavedScenarioUnitMapX (SaveCampaignSnapshot.scenarioUnitMapX)
+#define SavedScenarioUnitMapY (SaveCampaignSnapshot.scenarioUnitMapY)
 extern byte ScenarioUnitMapX[0x18];
 extern byte ScenarioUnitMapY[0x18];
 extern byte ScenarioUnitFacing[0x18];
@@ -299,9 +301,11 @@ extern int16 ScenarioUnitFifteenState;
 extern word16 ScenarioUnitFourteenEnabled;
 extern word16 EjectedPilotRosterState;
 extern word16 ScenarioUnitThirteenEnabled;
-extern byte CampaignUnitThirteenAvailabilityFlag;
-extern byte CampaignUnitFifteenOverrideFlag;
-extern byte CampaignUnitFourteenAvailabilityFlag;
+/* 30F1:00DC/0161/016E read DS:884E/884B/8853: aliases into the
+ * 24-byte withdrawal array at DS:883F, not independent campaign flags. */
+#define CampaignUnitThirteenAvailabilityFlag (UnitWithdrawalState[12])
+#define CampaignUnitFifteenOverrideFlag (UnitWithdrawalState[15])
+#define CampaignUnitFourteenAvailabilityFlag (UnitWithdrawalState[20])
 extern byte StoryUnitDeployedFlag;
 extern byte SelectedSaveSlotIndex;
 extern byte SaveLoadMenuDefaultSelection;
@@ -329,7 +333,7 @@ extern byte CampaignState1B8C;
 extern byte CampaignState1B8D;
 extern byte CampaignState1B8E;
 extern word16 SaveTransferState;
-extern word16 SavedSaveTransferState;
+#define SavedSaveTransferState (SaveDirectory.transferState)
 extern word16 CampaignScenarioState;
 extern byte ReplayScenarioRequested;
 extern byte CampaignMenuRequested;
@@ -368,14 +372,6 @@ extern byte PrimaryLanceResourceCode;
 #define SceneInstructionBase SceneInstructionBaseOffset
 #define SceneInstructionCursorOffset (SceneInstructionCursor.offset)
 #define SceneInstructionCursorSegment (SceneInstructionCursor.segment)
-extern word16 TacticalMapNegativeStridePrimary;
-extern word16 TacticalMapPositiveStridePrimary;
-extern word16 TacticalMapPositiveStrideSecondary;
-extern word16 TacticalMapNegativeStrideSecondary;
-extern word16 TacticalMapNegativeStrideTertiary;
-extern word16 TacticalMapPositiveStrideTertiary;
-extern word16 TacticalMapPositiveStrideQuaternary;
-extern word16 TacticalMapNegativeStrideQuaternary;
 extern byte UnitEditorAllegiance;
 extern word16 UnitEditorScenarioGroupCount;
 extern word16 UnitEditorScenarioCardCount;
@@ -713,10 +709,12 @@ extern const byte WeaponCombatRatingByType[0x17];
 extern const byte RelativeAttackDirectionByMask[0x10];
 extern const int16 LinePrimaryYStep[0x08];
 extern const int16 LinePrimaryXStep[0x08];
-extern const int16 LinePrimaryRowOffset[0x08];
+extern int16 LinePrimaryRowOffset[0x08];
+/* 4184:0901 and DS:7AA1 are the same stride word. */
+#define TacticalMapRowWidth (LinePrimaryRowOffset[0x03])
 extern const int16 LineSecondaryYStep[0x08];
 extern const int16 LineSecondaryXStep[0x08];
-extern const int16 LineSecondaryRowOffset[0x08];
+extern int16 LineSecondaryRowOffset[0x08];
 extern word16 EncodedSpriteVisibleWidth;
 extern word16 EncodedSpriteSourceWidth;
 extern byte EncodedSpriteHorizontalPhase;

@@ -413,8 +413,9 @@ void ExecuteSceneInstructions(void)
 			UnitLanceFormationState[unitIndex] =
 				(byte)IsCurrentLanceLeader(unitIndex);
 			rosterSlot = ReadSceneByte();
-			if (rosterSlot != 0xFF)
-				AssignPilotRosterEntryToUnit(unitIndex, rosterSlot);
+			/* 1A1F:338C-33A5 zero-extends the byte and compares against
+			 * FFFFh. Unlike the header, FFh here still assigns a pilot. */
+			AssignPilotRosterEntryToUnit(unitIndex, rosterSlot);
 			if (ScenarioFileSuffix == 0x38
 				&& unitType == 0x04
 				&& SrmShipmentLoaded != 0x00)
@@ -617,7 +618,7 @@ void ExecuteSceneInstructions(void)
 			break;
 
 		case SCENE_JUMP:
-			JumpToSceneOffset(ReadSceneWord());
+			JumpToSceneTarget();
 			break;
 
 		case SCENE_BRANCH_IF_UNIT_NOT_ATTACKED:
@@ -819,7 +820,8 @@ void RenderPendingNarration(void)
 	HideMouseCursorOverlay();
 	speakerRecord = &PersistentUnitRoster[speakerUnitIndex];
 	pilotId = speakerRecord->pilotId;
-	RenderFormattedText(PilotSurnameTable[pilotId]);
+	if (pilotId >= 0 && pilotId < REVENGE_PILOT_ROSTER_COUNT)
+		RenderFormattedText(PilotSurnameTable[pilotId]);
 	ShowMouseCursorOverlay();
 
 	savedCursorColumn =

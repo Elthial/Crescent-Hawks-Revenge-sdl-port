@@ -318,8 +318,9 @@ void AdvanceImpactSpriteAnimations(void)
 }
 
 // 2007:17DE: advance the 0Eh-byte tactical projectile queue.
-// Verified against 2007:17DE-1AE2.
-void AdvanceTacticalProjectiles(void)
+// The host omits intermediate draws while catching up. Only copy live
+// successors during compaction to avoid reading beyond a full queue.
+static void StepTacticalProjectiles(word16 drawProjectile)
 {
 	RevengeTacticalProjectileRecord *records;
 	int16 projectileIndex;
@@ -342,8 +343,9 @@ void AdvanceTacticalProjectiles(void)
 		viewportPixelY = (int16)(word16)(
 			(word16)(projectile->currentMapY -
 				(int16)TacticalViewportMapY) << 0x04);
-		DrawTacticalEffectSprite(
-			projectile->spriteId, viewportPixelX, viewportPixelY);
+		if (drawProjectile != FALSE)
+			DrawTacticalEffectSprite(
+				projectile->spriteId, viewportPixelX, viewportPixelY);
 
 		if (projectile->targetUnitIndex < TACTICAL_TARGET_MAP_CELL &&
 			projectile->shotHit != FALSE)
@@ -391,7 +393,7 @@ void AdvanceTacticalProjectiles(void)
 
 			--projectileIndex;
 			sourceIndex = projectileIndex + 0x01;
-			while (sourceIndex < (int16)TacticalProjectileCount)
+			while (sourceIndex + 0x01 < (int16)TacticalProjectileCount)
 			{
 				records[sourceIndex] = records[sourceIndex + 0x01];
 				++sourceIndex;
@@ -426,6 +428,27 @@ void AdvanceTacticalProjectiles(void)
 		++projectileIndex;
 	}
 	ShowMouseCursorOverlay();
+}
+
+void AdvanceTacticalProjectiles(void)
+{
+	StepTacticalProjectiles(TRUE);
+}
+
+/* These queues can roll damage. Only the battle clock may spend the
+ * between-turn budget. Repainting a command panel must not spend it. */
+word16 AdvancePendingTacticalEffect(word16 *remaining, word16 drawProjectile)
+{
+	if (*remaining == 0 || TacticalOverviewViewportDirty != FALSE ||
+		(MapEdgeEffectCount == 0 && TacticalProjectileCount == 0))
+		return FALSE;
+
+	--*remaining;
+	if (MapEdgeEffectCount != 0)
+		AdvanceMapEdgeEffects();
+	if (TacticalProjectileCount != 0)
+		StepTacticalProjectiles(drawProjectile);
+	return TRUE;
 }
 
 // 2007:1219: rebuild the byte overlay map used for the current 19x12 tactical

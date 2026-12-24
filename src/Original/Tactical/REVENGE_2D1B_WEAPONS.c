@@ -34,8 +34,12 @@ word16 ExecuteUnitWeaponAI(word16 unitIndex)
 				unitRecord->pilotExperience + 0x01;
 			if (UnitOverburnOrCloseAssaultEnabled[unitIndex] != 0x00)
 				--heatLimitIndex;
-			if (unitRecord->currentHeat
-				> WeaponAIHeatLimitByExperience[heatLimitIndex])
+			/* FFh deployments read DS:0421 or 0422, beyond the
+			 * five ordinary limits starting at DS:03E0. */
+			byte limit = heatLimitIndex < 5
+				? WeaponAIHeatLimitByExperience[heatLimitIndex]
+				: (heatLimitIndex == REVENGE_UNASSIGNED_EXPERIENCE ? 2 : 0);
+			if (unitRecord->currentHeat > limit)
 			{
 				mayAttack = FALSE;
 			}

@@ -26,7 +26,15 @@ typedef union CampaignSaveDirectory
 {
 	struct
 	{
-		byte prefix[REVENGE_SAVE_DIRECTORY_PREFIX_SIZE];
+		union
+		{
+			byte prefix[REVENGE_SAVE_DIRECTORY_PREFIX_SIZE];
+			struct
+			{
+				byte reserved[2];
+				word16 transferState;
+			};
+		};
 		RevengeSaveSlotDescriptor slots[REVENGE_SAVE_SLOT_COUNT];
 	};
 	byte raw[REVENGE_SAVE_DIRECTORY_PREFIX_SIZE +
@@ -38,6 +46,8 @@ _Static_assert(sizeof(CampaignMessageEntry) == 0x05,
 	"Campaign message entries must retain their original five-byte layout");
 _Static_assert(offsetof(CampaignMessageEntry, presentationFlags) == 0x04,
 	"Campaign message flags must remain at entry offset 04h");
+_Static_assert(offsetof(CampaignSaveDirectory, transferState) == 2,
+	"The Pacifica flag must remain at DS:18D0 in the DS:18CE directory");
 _Static_assert(offsetof(CampaignSaveDirectory, slots) ==
 	REVENGE_SAVE_DIRECTORY_PREFIX_SIZE,
 	"Save descriptors must follow the original four-byte directory prefix");

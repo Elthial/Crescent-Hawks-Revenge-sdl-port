@@ -479,8 +479,13 @@ void SelectUnitTacticalTargets(void)
 		// The unit's pilot-experience entry selects a scenario-permission mask.
 		// B02Ah also carries the verified 80h environment/heat modifier; the
 		// wider flag meanings remain deliberately unnamed.
-		word16 experienceMask = UnitActionMaskByExperience[
-			unitRecord->pilotExperience];
+		/* 2D1B:096D reads DS:3CF6 + 2*experience. For FFh deployments
+		 * this lands at 3D78h, a relocated data segment word. Only its
+		 * low byte participates in the divider test (DOSBox-X DS=3A8C). */
+		word16 experienceMask = unitRecord->pilotExperience < 4
+			? UnitActionMaskByExperience[unitRecord->pilotExperience]
+			: (unitRecord->pilotExperience == REVENGE_UNASSIGNED_EXPERIENCE
+				? 0x008C : 0);
 		if ((experienceMask & TacticalClockDivider) == 0x00)
 			continue;
 
@@ -839,6 +844,14 @@ void AdvanceUnitTacticalMovement(word16 unitIndex)
 			word16 targetIndex = UnitTacticalTarget[unitIndex];
 			destinationX = ScenarioUnitMapX[targetIndex];
 			destinationY = ScenarioUnitMapY[targetIndex];
+		}
+		else if (UnitTacticalTarget[unitIndex] == TACTICAL_TARGET_MAP_CELL)
+		{
+			/* 2D1B:1104-1121. When the attack clears before the
+			 * tactical target, slot 24 reads the zero padding at
+			 * DS:857A/8593. Do not index past the live unit arrays. */
+			destinationX = 0;
+			destinationY = 0;
 		}
 		else
 		{

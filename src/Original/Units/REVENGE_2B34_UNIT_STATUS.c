@@ -149,7 +149,9 @@ void DrawTacticalUnitControlPanel(word16 unitIndex)
 		DrawCenteredTextInActiveWindow(
 			UnitNameTable[unitType],
 			0x00, 0x0F, 0x00);
-		if (enemyUnit == FALSE)
+		if (enemyUnit == FALSE && unitRecord->pilotId >= 0 &&
+			unitRecord->pilotId < REVENGE_PILOT_ROSTER_COUNT &&
+			unitRecord->pilotExperience < 4)
 		{
 			FarStringCopy(
 				(char *)SharedNumericTextBuffer,
@@ -163,6 +165,9 @@ void DrawTacticalUnitControlPanel(word16 unitIndex)
 			DrawCenteredTextInActiveWindow(
 				(const char *)SharedNumericTextBuffer,
 				0x01, 0x0F, 0x00);
+		}
+		if (enemyUnit == FALSE)
+		{
 			DrawCenteredTextInActiveWindow(
 				UnitAffiliationNameTable[unitRecord->allegiance],
 				0x02, 0x0F, 0x00);

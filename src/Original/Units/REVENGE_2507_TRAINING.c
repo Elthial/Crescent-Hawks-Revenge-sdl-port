@@ -397,7 +397,9 @@ void DrawTrainingDeploymentSlot(
 				ActiveFontLineHeight);
 			rosterIndex = groupIndex * 0x04 + groupSlot;
 			unitRecord = &LiveScenarioUnits[rosterIndex];
-			label = PilotSurnameTextTable[unitRecord->pilotId];
+			label = unitRecord->pilotId >= 0 &&
+				unitRecord->pilotId < LANCE_EDITOR_PILOT_NAME_COUNT
+				? PilotSurnameTextTable[unitRecord->pilotId] : "";
 			DrawCenteredClippedText(label, 0x00, leftX, topY, width,
 				(byte) LanceEditorLayout.TrainingDeploymentTextColor[selectedState],
 				(byte) LanceEditorLayout.TrainingDeploymentBackgroundColor[selectedState]);

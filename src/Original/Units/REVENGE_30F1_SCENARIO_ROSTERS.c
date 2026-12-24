@@ -469,7 +469,7 @@ void UpdatePilotAvailability(void)
 		if (unitRecord->tonnage != 0x00)
 		{
 			int16 pilotId = unitRecord->pilotId;
-			if (pilotId < PILOT_STATE_COUNT)
+			if (pilotId >= 0 && pilotId < PILOT_STATE_COUNT)
 			{
 				byte *pilotState = PILOT_STATE_RECORD(pilotId);
 				if (unitRecord->deploymentState != 0x00)
@@ -489,7 +489,20 @@ void AssignPilotRosterEntryToUnit(
 	word16 unitIndex,
 	word16 rosterSlot)
 {
+	if (unitIndex >= TACTICAL_UNIT_COUNT)
+		return;
 	RevengeUnitRecord *unitRecord = &PersistentUnitRoster[unitIndex];
+	/* 30F1:0B23 indexes DS:1D4C with a word. Reinforcement scripts
+	 * pass 00FFh, reaching 2148h beyond the 59 ordinary records. */
+	if (rosterSlot == 0xFF)
+	{
+		unitRecord->pilotId = REVENGE_PILOT_ID_NONE;
+		unitRecord->pilotExperience = REVENGE_UNASSIGNED_EXPERIENCE;
+		unitRecord->gunneryTargetNumber = REVENGE_UNASSIGNED_GUNNERY;
+		return;
+	}
+	if (rosterSlot >= REVENGE_PILOT_ROSTER_COUNT)
+		return;
 	RevengePilotRosterRecord *pilotRecord =
 		PILOT_ROSTER_RECORD(rosterSlot);
 
@@ -681,6 +694,8 @@ void PromoteReserveUnitsForCampaignStage(void)
 			firstUnit = &LiveScenarioUnits[firstDestination];
 			assignment = LANCE_ASSIGNMENT_RECORD(firstDestination);
 			if (firstUnit->tonnage == 0x00
+				|| firstUnit->pilotId < 0
+				|| firstUnit->pilotId >= REVENGE_PILOT_ROSTER_COUNT
 				|| PILOT_STATE_RECORD(firstUnit->pilotId)[0x00] == 0x00)
 				assignment->pilotId = REVENGE_PILOT_ID_NONE;
 
@@ -689,6 +704,8 @@ void PromoteReserveUnitsForCampaignStage(void)
 			secondUnit = &LiveScenarioUnits[secondDestination];
 			assignment = LANCE_ASSIGNMENT_RECORD(secondDestination);
 			if (secondUnit->tonnage == 0x00
+				|| secondUnit->pilotId < 0
+				|| secondUnit->pilotId >= REVENGE_PILOT_ROSTER_COUNT
 				|| PILOT_STATE_RECORD(secondUnit->pilotId)[0x00] == 0x00)
 				assignment->pilotId = REVENGE_PILOT_ID_NONE;
 		}
@@ -705,6 +722,8 @@ void PromoteReserveUnitsForCampaignStage(void)
 			unitRecord = &LiveScenarioUnits[reserveIndex];
 			assignment = LANCE_ASSIGNMENT_RECORD(reserveIndex);
 			if (unitRecord->tonnage == 0x00
+				|| unitRecord->pilotId < 0
+				|| unitRecord->pilotId >= REVENGE_PILOT_ROSTER_COUNT
 				|| PILOT_STATE_RECORD(unitRecord->pilotId)[0x00] == 0x00)
 				assignment->pilotId = REVENGE_PILOT_ID_NONE;
 		}
