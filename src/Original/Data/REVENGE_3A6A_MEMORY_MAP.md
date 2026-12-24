@@ -106,6 +106,8 @@ DS:1038  [V] HitLocationTables; five 18h-byte tables. Each contains 11
          word results for 2d6 rolls 2..12 plus one zero padding word. Tables
          0..3 are rear, right side, front, and left side; table 4 always
          returns internal location 03h for infantry.
+DS:3CF6  [V] Four action mask words indexed by signed pilot experience.
+         At 41h the address falls in the unit names at DS:3D78, a relocated segment word.
 DS:3CFE  [V] HitLocationTableByFacing; 16 word selectors with values
          0..3, indexed by target facing plus relative attack direction.
 DS:3D2E  [V] UnitNameTable; 89 far pointers matching the 89 0x96-byte
@@ -509,6 +511,7 @@ DS:212B  "SWAMP.COL"
 DS:2135  "TANK.COL"
 DS:213E  "TITLE.COL"
 DS:2148  "HALFDS.COL"
+         Deployment slot FFh reads the A and L bytes as experience 41h and gunnery 4Ch.
 DS:2153  "FINAL.COL"
 DS:215D  "MAPS.COL"
 DS:2166  "ISMAPS.COL"

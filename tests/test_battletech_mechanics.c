@@ -65,6 +65,22 @@ static void VerifyWeaponRatingMask(void)
 	counts[22] = 1;
 	assert(CalculateSelectedWeaponRating(0x00400000UL, counts) == 19);
 	assert(CalculateSelectedWeaponRating(0, counts) == 0);
+
+	/* SHR BP passes its low bit through carry into bit 15 of BX.
+	 * The 23-iteration loop reaches the original slot only for 16..22. */
+	for (unsigned bit = 0; bit < 16; ++bit)
+	{
+		memset(counts, 0, sizeof(counts));
+		counts[bit] = 1;
+		uint32 expected = WeaponCombatRatingByType[bit];
+		if (bit + 16 < WEAPON_DEFINITION_COUNT)
+		{
+			counts[bit + 16] = 2;
+			expected += 2 * WeaponCombatRatingByType[bit + 16];
+		}
+		assert(CalculateSelectedWeaponRating(
+			(uint32)1 << (bit + 16), counts) == expected);
+	}
 }
 
 static void VerifyDiceSequence(void)

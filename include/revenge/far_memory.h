@@ -14,6 +14,8 @@ uint32 HostFarPointer_RegisterAt(
 uint32 HostFarPointer_Encode(const void *hostPointer);
 uint32 HostFarPointer_ToLinear(const void *hostPointer);
 void *HostFarPointer_Resolve(uint32 farAddress);
+/* Returns NULL unless the entire range lies in one registered block. */
+const byte *HostFarPointer_MappedBytes(uint32 farAddress, uint32 byteCount);
 void *HostFarPointer_LoadWords(
 	const word16 *offsetWord,
 	const word16 *segmentWord);

@@ -476,16 +476,23 @@ void SelectUnitTacticalTargets(void)
 				UnitAttackTarget[unitIndex] = TACTICAL_TARGET_NONE;
 		}
 
-		// The unit's pilot-experience entry selects a scenario-permission mask.
-		// B02Ah also carries the verified 80h environment/heat modifier; the
-		// wider flag meanings remain deliberately unnamed.
-		/* 2D1B:096D reads DS:3CF6 + 2*experience. For FFh deployments
-		 * this lands at 3D78h, a relocated data segment word. Only its
-		 * low byte participates in the divider test (DOSBox-X DS=3A8C). */
-		word16 experienceMask = unitRecord->pilotExperience < 4
-			? UnitActionMaskByExperience[unitRecord->pilotExperience]
-			: (unitRecord->pilotExperience == REVENGE_UNASSIGNED_EXPERIENCE
-				? 0x008C : 0);
+		/* 2D1B:0962-096D sign-extends the index and tests a full word.
+		 * Experience 41h selects the relocated segment at DS:3D78. */
+		int16 experience = (int8)unitRecord->pilotExperience;
+		word16 experienceMask;
+		if (experience >= 0 && experience < 4)
+			experienceMask = UnitActionMaskByExperience[experience];
+		else
+		{
+			const byte *mask = HostFarPointer_MappedBytes(
+				MAKE_FAR_POINTER(0x3A6A, 0x3CF6 + 2 * experience), 2);
+			/* Asset-free tests use the port's normal load segment. */
+			if (mask != NULL)
+				experienceMask = (word16)(mask[0] | (mask[1] << 8));
+			else
+				experienceMask = experience == REVENGE_UNASSIGNED_EXPERIENCE
+					? SCENE_DATA_SEGMENT : 0;
+		}
 		if ((experienceMask & TacticalClockDivider) == 0x00)
 			continue;
 

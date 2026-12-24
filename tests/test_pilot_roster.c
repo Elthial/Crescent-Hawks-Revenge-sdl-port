@@ -3,6 +3,7 @@
 #include <assert.h>
 
 int16 PopRandomPilotId(void);
+void SelectUnitTacticalTargets(void);
 
 static void CheckPilotPool(void)
 {
@@ -16,6 +17,75 @@ static void CheckPilotPool(void)
 	assert(PopRandomPilotId() == -1);
 	CampaignState1B8E = CampaignState1B8D;
 	assert(RandomSelectionPoolCount == 15);
+}
+
+static int TargetingRan(word16 divider)
+{
+	TacticalClockDivider = divider;
+	UnitTacticalTarget[0] = 5;
+	SelectUnitTacticalTargets();
+	return UnitTacticalTarget[0] == TACTICAL_TARGET_NONE;
+}
+
+/* Use the restricted firing arc to observe whether the heat gate let
+ * the AI rebuild the mask. Empty arms guarantee no attack occurs. */
+static int HeatGateAllows(byte heat)
+{
+	PersistentUnitRoster[0].currentHeat = heat;
+	UnitWeaponAvailabilityMask[0] = 0x80000000UL;
+	assert(!ExecuteUnitWeaponAI(0));
+	return UnitWeaponAvailabilityMask[0] == 0;
+}
+
+static void CheckHeatLimits(void)
+{
+	static byte limits[] = { 2, 0 };
+	HostFarPointer_RegisterAt(limits, sizeof(limits), 0x3A6A0421UL);
+	RevengeUnitRecord *unit = &PersistentUnitRoster[0];
+	unit->pilotExperience = 0x41;
+	UnitTacticalOrderMode[0] = 1;
+	UnitTacticalTarget[0] = 12;
+	PersistentUnitRoster[12].deploymentState = 1;
+	ScenarioUnitMapX[12] = 1;
+	ScenarioUnitFacing[0] = (byte)((DetermineRelativeAttackDirection(
+		0, 0, 1, 0) + 5) & 7);
+	UnitOverburnOrCloseAssaultEnabled[0] = 0;
+	assert(HeatGateAllows(0) && !HeatGateAllows(1));
+	UnitOverburnOrCloseAssaultEnabled[0] = 1;
+	assert(HeatGateAllows(2) && !HeatGateAllows(3));
+	limits[0] = 0x80;
+	assert(HeatGateAllows(0xFF));
+	HostFarPointer_Reset();
+}
+
+static void CheckExperienceMasks(void)
+{
+	static byte stats[] = { 0x41, 0x4C };
+	static byte mask[] = { 0x6A, 0x3A };
+	static byte preceding[] = { 0x01, 0x00 };
+	RevengeUnitRecord *unit = &PersistentUnitRoster[0];
+	unit->deploymentState = 1;
+	UnitAttackTarget[0] = TACTICAL_TARGET_NONE;
+	UnitTacticalOrderMode[0] = 0;
+	HostFarPointer_RegisterAt(stats, sizeof(stats), 0x3A6A2149UL);
+	HostFarPointer_RegisterAt(mask, sizeof(mask), 0x3A6A3D78UL);
+	HostFarPointer_RegisterAt(preceding, sizeof(preceding), 0x3A6A3CF4UL);
+	AssignPilotRosterEntryToUnit(0, 0xFF);
+	assert(unit->pilotId == REVENGE_PILOT_ID_NONE);
+	assert(unit->pilotExperience == 0x41 && unit->gunneryTargetNumber == 0x4C);
+	assert(TargetingRan(2) && !TargetingRan(4));
+	assert(TargetingRan(0x0200));
+	/* Same DS offset with the segment value from the DOSBox-X run. */
+	mask[0] = 0x8C;
+	assert(!TargetingRan(2) && TargetingRan(4));
+	stats[0] = 0xFF;
+	stats[1] = 0x33;
+	AssignPilotRosterEntryToUnit(0, 0xFF);
+	assert(unit->gunneryTargetNumber == 0x33);
+	assert(TargetingRan(1) && !TargetingRan(2));
+	unit->pilotExperience = 0;
+	assert(TargetingRan(0x10) && !TargetingRan(2));
+	HostFarPointer_Reset();
 }
 
 int main(void)
@@ -51,5 +121,7 @@ int main(void)
 	assert(PersistentUnitRoster[1].pilotExperience == 3);
 	assert(PersistentUnitRoster[1].gunneryTargetNumber == 2);
 	CheckPilotPool();
+	CheckExperienceMasks();
+	CheckHeatLimits();
 	return 0;
 }

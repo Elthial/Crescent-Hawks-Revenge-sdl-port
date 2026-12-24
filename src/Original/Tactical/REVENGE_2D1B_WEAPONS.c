@@ -30,15 +30,23 @@ word16 ExecuteUnitWeaponAI(word16 unitIndex)
 		}
 		else
 		{
-			word16 heatLimitIndex =
-				unitRecord->pilotExperience + 0x01;
+			/* 2D1B:14F4-152B sign-extends both the index and the
+			 * limit before comparing against zero-extended heat. */
+			int16 heatLimitIndex = (int8)unitRecord->pilotExperience + 1;
 			if (UnitOverburnOrCloseAssaultEnabled[unitIndex] != 0x00)
 				--heatLimitIndex;
-			/* FFh deployments read DS:0421 or 0422, beyond the
-			 * five ordinary limits starting at DS:03E0. */
-			byte limit = heatLimitIndex < 5
-				? WeaponAIHeatLimitByExperience[heatLimitIndex]
-				: (heatLimitIndex == REVENGE_UNASSIGNED_EXPERIENCE ? 2 : 0);
+			word16 limit;
+			if (heatLimitIndex >= 0 && heatLimitIndex < 5)
+				limit = WeaponAIHeatLimitByExperience[heatLimitIndex];
+			else
+			{
+				const byte *value = HostFarPointer_MappedBytes(
+					MAKE_FAR_POINTER(0x3A6A, 0x03E0 + heatLimitIndex), 1);
+				if (value != NULL)
+					limit = (word16)(int8)*value;
+				else
+					limit = heatLimitIndex == REVENGE_UNASSIGNED_EXPERIENCE ? 2 : 0;
+			}
 			if (unitRecord->currentHeat > limit)
 			{
 				mayAttack = FALSE;

@@ -492,17 +492,23 @@ void AssignPilotRosterEntryToUnit(
 	if (unitIndex >= TACTICAL_UNIT_COUNT)
 		return;
 	RevengeUnitRecord *unitRecord = &PersistentUnitRoster[unitIndex];
-	/* 30F1:0B23 indexes DS:1D4C with a word. Reinforcement scripts
-	 * pass 00FFh, reaching 2148h beyond the 59 ordinary records. */
-	if (rosterSlot == 0xFF)
+	/* 30F1:0B23 and 0B3C use the word index even when a deployment
+	 * supplies FFh. Read the adjacent DS bytes without indexing past
+	 * the native roster. DS:2149 and 214A contain 41h and 4Ch. */
+	if (rosterSlot >= REVENGE_PILOT_ROSTER_COUNT)
 	{
-		unitRecord->pilotId = REVENGE_PILOT_ID_NONE;
-		unitRecord->pilotExperience = REVENGE_UNASSIGNED_EXPERIENCE;
-		unitRecord->gunneryTargetNumber = REVENGE_UNASSIGNED_GUNNERY;
+		const byte *stats = HostFarPointer_MappedBytes(
+			MAKE_FAR_POINTER(0x3A6A, 0x1D4C + 4 * rosterSlot + 1), 2);
+		if (stats != NULL || rosterSlot == 0xFF)
+		{
+			unitRecord->pilotId = (RevengePilotId)rosterSlot;
+			unitRecord->pilotExperience = stats != NULL
+				? stats[0] : REVENGE_UNASSIGNED_EXPERIENCE;
+			unitRecord->gunneryTargetNumber = stats != NULL
+				? stats[1] : REVENGE_UNASSIGNED_GUNNERY;
+		}
 		return;
 	}
-	if (rosterSlot >= REVENGE_PILOT_ROSTER_COUNT)
-		return;
 	RevengePilotRosterRecord *pilotRecord =
 		PILOT_ROSTER_RECORD(rosterSlot);
 

@@ -51,7 +51,12 @@ static void TestRegisteredHostBlock(void)
 		HostFarPointer_Resolve(interiorAddress) == block + 0x0123,
 		"synthetic base and interior addresses resolve to host memory");
 
+	Check(HostFarPointer_MappedBytes(baseAddress + 0x01FE, 2) == block + 0x01FE &&
+		HostFarPointer_MappedBytes(baseAddress + 0x01FF, 2) == NULL,
+		"mapped word must fit in the registered block");
 	HostFarPointer_Unregister(block);
+	Check(HostFarPointer_MappedBytes(baseAddress, 1) == NULL,
+		"unregistered addresses have no readable backing bytes");
 	Check(HostFarPointer_Resolve(baseAddress) ==
 		(void *) (uintptr_t) baseAddress,
 		"an unregistered token no longer resolves to released host memory");

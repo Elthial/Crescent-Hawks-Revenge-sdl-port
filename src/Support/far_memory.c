@@ -166,6 +166,16 @@ uint32 HostFarPointer_ToLinear(const void *hostPointer)
 	return FarAddressToLinear(encoded);
 }
 
+const byte *HostFarPointer_MappedBytes(uint32 farAddress, uint32 byteCount)
+{
+	uint32 displacement;
+	HostFarPointerEntry *entry = FindFarEntry(
+		FarAddressToLinear(farAddress), &displacement);
+	if (entry == NULL || byteCount > entry->byteCount - displacement)
+		return NULL;
+	return entry->hostBase + displacement;
+}
+
 void *HostFarPointer_Resolve(uint32 farAddress)
 {
 	uint32 farLinearAddress;
