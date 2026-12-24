@@ -448,6 +448,8 @@ int16 RunCampaignStage08(void)
 		EstimatedUnitRecord.deploymentState = TRUE;
 		LiveScenarioUnits[0x02] = EstimatedUnitRecord;
 		LiveScenarioUnits[0x03] = EstimatedUnitRecord;
+		/* 0D73:0F10 includes DS:9F26 in the Pegasus copy chain. */
+		LiveScenarioUnits[0x09] = EstimatedUnitRecord;
 		LiveScenarioUnits[0x0A] = EstimatedUnitRecord;
 		LiveScenarioUnits[0x0B] = EstimatedUnitRecord;
 		LoadUnitTemplateRecord(UNIT_TYPE_APC);

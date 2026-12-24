@@ -262,8 +262,8 @@ void SDLBackend_InitializeDOSMemoryArena(void)
 	REGISTER_DATA_OBJECT(UnitMovementClassByType, 0x3172);
 	REGISTER_DATA_OBJECT(PredefinedUnitTypeTable, 0x31CB);
 	REGISTER_DATA_OBJECT(UnitEditorSectionEnabled, 0x31E9);
-	REGISTER_DATA_OBJECT(UnitEditorScenarioCardCountByFamily, 0x3206);
-	REGISTER_DATA_OBJECT(RandomUnitTypeCountByFamily, 0x320D);
+	REGISTER_DATA_OBJECT(UnitEditorScenarioCardCountByFamily, 0x3209);
+	REGISTER_DATA_OBJECT(RandomUnitTypeCountByFamily, 0x3210);
 	REGISTER_DATA_OBJECT(RandomUnitTypePoolByFamily, 0x3217);
 	REGISTER_DATA_OBJECT(PilotPortraitIndexById, 0x3248);
 	REGISTER_DATA_OBJECT(DefaultPilotIdsByScenario, 0x3269);
@@ -293,7 +293,7 @@ void SDLBackend_InitializeDOSMemoryArena(void)
 	SecondaryScreenBuffer = ResolveOriginalDataPointer(0x83DE);
 	PlanarScreenBuffer = ResolveOriginalDataPointer(0x83E2);
 	ActiveRenderTarget = ResolveOriginalDataPointer(0x7D3B);
-	for (graphicsBufferIndex = 0x00; graphicsBufferIndex < 0x20;
+	for (graphicsBufferIndex = 0x00; graphicsBufferIndex < LANCE_EDITOR_GRAPHICS_BUFFER_COUNT;
 		++graphicsBufferIndex)
 	{
 		SharedGraphicsBackingBuffers[graphicsBufferIndex] =
@@ -361,8 +361,8 @@ void SDLBackend_InitializeDOSMemoryArena(void)
 	HYDRATE_DATA_OBJECT(UnitMovementClassByType, 0x3172);
 	HYDRATE_DATA_OBJECT(PredefinedUnitTypeTable, 0x31CB);
 	HYDRATE_DATA_OBJECT(UnitEditorSectionEnabled, 0x31E9);
-	HYDRATE_DATA_OBJECT(UnitEditorScenarioCardCountByFamily, 0x3206);
-	HYDRATE_DATA_OBJECT(RandomUnitTypeCountByFamily, 0x320D);
+	HYDRATE_DATA_OBJECT(UnitEditorScenarioCardCountByFamily, 0x3209);
+	HYDRATE_DATA_OBJECT(RandomUnitTypeCountByFamily, 0x3210);
 	HYDRATE_DATA_OBJECT(RandomUnitTypePoolByFamily, 0x3217);
 	HYDRATE_DATA_OBJECT(PilotPortraitIndexById, 0x3248);
 	HYDRATE_DATA_OBJECT(DefaultPilotIdsByScenario, 0x3269);

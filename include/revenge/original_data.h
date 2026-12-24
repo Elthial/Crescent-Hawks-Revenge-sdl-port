@@ -6,6 +6,7 @@
 #include "revenge/original/audio_data.h"
 #include "revenge/original/campaign_data.h"
 #include "revenge/original/input_data.h"
+#include "revenge/original/lance_editor_data.h"
 #include "revenge/original/resource_data.h"
 #include "revenge/original/scene_data.h"
 #include "revenge/text.h"
@@ -109,7 +110,6 @@ extern word16 MouseCursorBackingSourceTileX;
 extern word16 MouseCursorBackingSourcePixelY;
 extern word16 MouseCursorBackingWidthTiles;
 extern word16 MouseCursorBackingHeightPixels;
-extern byte *SharedGraphicsBackingBuffers[0x20];
 extern byte *VideoFramebuffer;
 extern word16 ResourceRuntimeInitialized;
 extern byte VideoPaletteData[0x0310];

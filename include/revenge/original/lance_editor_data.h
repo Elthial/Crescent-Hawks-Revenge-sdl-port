@@ -6,18 +6,19 @@
 #include "revenge/roster.h"
 #include "revenge/types.h"
 
-extern byte *SharedGraphicsBackingBuffers[0x20];
-
+/* Pilot selection loads and frees indices 17h through 25h inclusive. */
 enum
 {
 	LANCE_EDITOR_DATA_SEGMENT = 0x3A6A,
 	UNIT_SELECTION_CARD_COUNT = 0x12,
-	LANCE_EDITOR_GRAPHICS_BUFFER_COUNT = 0x20,
+	LANCE_EDITOR_GRAPHICS_BUFFER_COUNT = 0x26,
 	LANCE_EDITOR_SECTION_COUNT = 0x04,
 	LANCE_EDITOR_SECTION_LAYOUT_COUNT = 0x08,
 	LANCE_EDITOR_UNIT_TYPE_COUNT = 0x59,
 	LANCE_EDITOR_PILOT_NAME_COUNT = 0x3B
 };
+
+extern byte *SharedGraphicsBackingBuffers[LANCE_EDITOR_GRAPHICS_BUFFER_COUNT];
 
 /* This bridge remains only for genuine 16:16 addresses stored in original
  * records, such as the spriteBuffer member of UnitSelectionCard. */
@@ -47,9 +48,9 @@ extern byte RandomUnitTypeCount;
 extern byte UnitEditorUnitSpriteIndex[LANCE_EDITOR_UNIT_TYPE_COUNT];
 extern byte UnitMovementClassByType[LANCE_EDITOR_UNIT_TYPE_COUNT];
 extern byte PredefinedUnitTypeTable[0x1E];
-extern byte UnitEditorSectionEnabled[0x1D];
+extern byte UnitEditorSectionEnabled[0x20];
 extern byte UnitEditorScenarioCardCountByFamily[0x07];
-extern byte RandomUnitTypeCountByFamily[0x0A];
+extern byte RandomUnitTypeCountByFamily[0x07];
 extern byte RandomUnitTypePoolByFamily[0x31];
 extern byte PilotPortraitIndexById[0x21];
 extern word16 DefaultPilotIdsByScenario[0x14];

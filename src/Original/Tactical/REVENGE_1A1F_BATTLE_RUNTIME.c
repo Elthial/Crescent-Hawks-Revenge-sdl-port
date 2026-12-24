@@ -571,10 +571,18 @@ void RunTacticalInteractionLoop(void)
 		if (projectile->shotHit != 0x00)
 		{
 			int16 sourceIndex = projectile->targetUnitIndex;
-			projectile->destinationMapX =
-				ScenarioUnitMapX[sourceIndex];
-			projectile->destinationMapY =
-				ScenarioUnitMapY[sourceIndex];
+			/* 1A1F:0A7F/0AB0. A map hit uses slot 24, the zero
+			 * padding at DS:857A/8593, just as in 2D1B:1104. */
+			if ((word16)sourceIndex < TACTICAL_UNIT_COUNT)
+			{
+				projectile->destinationMapX = ScenarioUnitMapX[sourceIndex];
+				projectile->destinationMapY = ScenarioUnitMapY[sourceIndex];
+			}
+			else
+			{
+				projectile->destinationMapX = 0;
+				projectile->destinationMapY = 0;
+			}
 		}
 		projectile->shotHit = 0x00;
 	}

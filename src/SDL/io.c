@@ -1,4 +1,7 @@
+#define _CRT_SECURE_NO_WARNINGS
+
 #include "revenge/platform_backend.h"
+#include "revenge/save_data.h"
 
 #include <SDL3/SDL.h>
 #include <errno.h>
@@ -128,6 +131,39 @@ int16 SDLBackend_CreateFile(uint16 attributes, const char *filePath)
     return StoreFile(SDL_IOFromFile(filePath, "w+b"), DosAccessReadWrite);
 }
 
+/* The DOS installation supplies a formatted six-slot container. Asset-only
+ * installations may omit it. Create one only on first access, exclusively,
+ * so even a failed read of an existing save cannot truncate that save. */
+static int CreateEmptySave(const char *path)
+{
+    byte data[REVENGE_SAVE_FILE_SIZE] = {0};
+    const uint16 firstSlot = REVENGE_SAVE_DESCRIPTOR_OFFSET +
+        REVENGE_SAVE_SLOT_COUNT * REVENGE_SAVE_DESCRIPTOR_SIZE;
+    FILE *file;
+    size_t written;
+    int i;
+
+    data[0] = REVENGE_SAVE_SLOT_COUNT + 1;
+    data[2] = REVENGE_SAVE_DIRECTORY_OFFSET;
+    for (i = 0; i <= REVENGE_SAVE_SLOT_COUNT; ++i)
+    {
+        uint16 offset = (uint16)(firstSlot + i * REVENGE_SAVE_PAYLOAD_SIZE);
+        data[4 + 2 * i] = (byte)offset;
+        data[5 + 2 * i] = (byte)(offset >> 8);
+    }
+    data[REVENGE_SAVE_DIRECTORY_OFFSET + 1] = 1; /* Version 0100h. */
+    file = fopen(path, "wbx");
+    if (!file)
+        return 0;
+    written = fwrite(data, 1, sizeof(data), file);
+    if (fclose(file) != 0 || written != sizeof(data))
+    {
+        remove(path);
+        return 0;
+    }
+    return 1;
+}
+
 int16 SDLBackend_OpenFile(const char *filePath, uint16 openFlags)
 {
     byte access;
@@ -146,7 +182,11 @@ int16 SDLBackend_OpenFile(const char *filePath, uint16 openFlags)
         access = DosAccessReadOnly;
     mode = access == DosAccessReadOnly ? "rb" : "r+b";
 
-    return StoreFile(SDL_IOFromFile(filePath, mode), access);
+    SDL_IOStream *file = SDL_IOFromFile(filePath, mode);
+    if (!file && access == DosAccessReadOnly &&
+        SDL_strcmp(filePath, "SAVEGAME.DAT") == 0 && CreateEmptySave(filePath))
+        file = SDL_IOFromFile(filePath, mode);
+    return StoreFile(file, access);
 }
 
 int16 SDLBackend_CloseFile(int16 fileHandle)

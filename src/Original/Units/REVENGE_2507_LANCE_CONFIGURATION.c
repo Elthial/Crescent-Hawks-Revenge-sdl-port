@@ -942,14 +942,18 @@ void PrepareLanceSelectionRecords(
 	}
 	else
 	{
+		/* 2507:2CB7/2CD1 index DS:3206/320D with family 3..9.
+		 * The two seven-byte tables start at 3209h and 3210h,
+		 * after all eight rows of four section flags. */
+		word16 familyOffset = firstRosterIndex - 0x0003;
 		UnitEditorScenarioCardCount =
-			UnitEditorScenarioCardCountByFamily[firstRosterIndex];
+			UnitEditorScenarioCardCountByFamily[familyOffset];
 		UnitEditorScenarioGroupCount = 0x0001;
 		UnitEditorLanceGroupCount = 0x0003;
 		if (selectionMode != 0x0000)
 		{
 			RandomUnitTypeCount =
-				RandomUnitTypeCountByFamily[firstRosterIndex];
+				RandomUnitTypeCountByFamily[familyOffset];
 			for (poolIndex = 0x0000; poolIndex < 0x0007; ++poolIndex)
 			{
 				RandomUnitTypePool[poolIndex] =
@@ -1155,7 +1159,7 @@ word16 ValidateLanceConfiguration(word16 selectionFamily)
 		do
 		{
 			if (UnitEditorSectionEnabled[
-				selectionFamily * LANCE_EDITOR_SECTION_COUNT] != FALSE)
+				selectionFamily * LANCE_EDITOR_SECTION_COUNT + lanceGroup] != FALSE)
 			{
 				remainingScenarioUnits = UnitEditorScenarioCardCount;
 				if (UnitEditorScenarioGroupCount == 0x0001)
@@ -1179,8 +1183,11 @@ word16 ValidateLanceConfiguration(word16 selectionFamily)
 				if (remainingScenarioUnits != 0x0000)
 				{
 					firstAssignmentRecord = lanceGroup * 0x0004;
+					/* 2507:3099 skips empty groups. */
 					assignmentSlot = 0x0000;
-					do
+					while ((int16) assignmentSlot < (int16)
+						UnitEditorLanceSlotCount[lanceGroup] &&
+						configurationValid != FALSE)
 					{
 						if (LanceAssignments[
 							firstAssignmentRecord + assignmentSlot].liveUnitSlot ==
@@ -1189,9 +1196,7 @@ word16 ValidateLanceConfiguration(word16 selectionFamily)
 							configurationValid = FALSE;
 						}
 						++assignmentSlot;
-					} while ((int16) assignmentSlot < (int16)
-						UnitEditorLanceSlotCount[lanceGroup] &&
-						configurationValid != FALSE);
+					}
 				}
 			}
 			++lanceGroup;

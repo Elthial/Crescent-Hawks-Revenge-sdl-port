@@ -93,7 +93,7 @@ word16 ValidatePilotConfiguration(word16 selectionFamily)
 		do
 		{
 			if (UnitEditorSectionEnabled[
-				selectionFamily * LANCE_EDITOR_SECTION_COUNT] != FALSE)
+				selectionFamily * LANCE_EDITOR_SECTION_COUNT + lanceGroup] != FALSE)
 			{
 				unassignedPilotCount = UnitEditorPilotCardCount;
 				for (pilotRecordIndex = 0x0000;

@@ -13,6 +13,7 @@ void RunTacticalUnitCommandMenu(word16 unitIndex)
 	word16 savedWindowRight;
 	word16 hasLanceFollowers;
 	word16 menuStateChanged;
+	word16 randomizeFormation;
 	word16 movementCommandAccepted;
 	word16 exitMenu;
 	byte savedLanceMapX;
@@ -21,13 +22,18 @@ void RunTacticalUnitCommandMenu(word16 unitIndex)
 
 	TacticalMenuInputState = 0x00;
 	TacticalInteractionLocked = 0x01;
-	SceneUnitRoutes[0x00] = SavedTacticalRoute;
+	/* 2208:002D pushes the destination first. 0800:554B reads
+	 * its source from BP+6 and saves the leader's eleven route bytes. */
+	SavedTacticalRoute = SceneUnitRoutes[0x00];
 	savedLanceMapX = UnitRouteTargetMapX[0x00];
 	savedLanceMapY = UnitRouteTargetMapY[0x00];
 	savedWindowLeft = TacticalMenuFirstRegion;
 	savedWindowRight = TacticalMenuLastRegion;
 	hasLanceFollowers = FALSE;
 	menuStateChanged = FALSE;
+	/* BP-12h survives successive choices in this menu. The final
+	 * order alone cannot recover whether to roll a new formation. */
+	randomizeFormation = FALSE;
 	movementCommandAccepted = FALSE;
 	exitMenu = FALSE;
 
@@ -172,7 +178,10 @@ void RunTacticalUnitCommandMenu(word16 unitIndex)
 		case 0x01:
 			++UnitMovementHeatExponent[unitIndex];
 			if (UnitMovementHeatExponent[unitIndex] >= 0x03)
+			{
 				UnitMovementHeatExponent[unitIndex] = 0x00;
+				randomizeFormation = FALSE;
+			}
 			menuStateChanged = TRUE;
 			break;
 
@@ -186,6 +195,7 @@ void RunTacticalUnitCommandMenu(word16 unitIndex)
 				ShowTacticalCommandPrompt(SelectFireTargetPrompt);
 				SelectTacticalMapCoordinate(unitIndex);
 				RedrawTacticalStatusPanel();
+				randomizeFormation = TRUE;
 			}
 			TacticalMenuSelectedOption =
 				TacticalMenuOptionCount - 0x01;
@@ -199,7 +209,12 @@ void RunTacticalUnitCommandMenu(word16 unitIndex)
 		case 0x03:
 			++UnitTacticalOrderMode[unitIndex];
 			if (UnitTacticalOrderMode[unitIndex] >= 0x03)
+			{
 				UnitTacticalOrderMode[unitIndex] = 0x00;
+				randomizeFormation = FALSE;
+			}
+			if (UnitTacticalOrderMode[unitIndex] == TACTICAL_ORDER_SEEK_AND_DESTROY)
+				randomizeFormation = TRUE;
 			menuStateChanged = TRUE;
 			break;
 
@@ -289,7 +304,7 @@ void RunTacticalUnitCommandMenu(word16 unitIndex)
 					UnitRouteTargetMapY[followerIndex] =
 						SceneUnitRoutes[unitIndex].waypointMapY[0x00];
 				}
-				SelectLanceFormationMode(unitIndex, FALSE);
+				SelectLanceFormationMode(unitIndex, randomizeFormation);
 			}
 		}
 

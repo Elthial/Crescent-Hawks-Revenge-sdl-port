@@ -527,6 +527,10 @@ uint32 CalculateSelectedWeaponRating(
 			&& weaponMask != 0x00000000UL;
 		++weaponIndex)
 	{
+		/* 0800:075A OR BX,BP changes the low word before SHR BP
+		 * and RCR BX. A high weapon bit also selects the count
+		 * sixteen slots below it, even if that low bit was clear. */
+		weaponMask |= weaponMask >> 16;
 		if ((weaponMask & 0x00000001UL) != 0x00000000UL)
 		{
 			rating += (uint32) WeaponCombatRatingByType[weaponIndex]

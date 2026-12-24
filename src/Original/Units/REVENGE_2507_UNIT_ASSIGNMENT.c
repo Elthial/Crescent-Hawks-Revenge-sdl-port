@@ -469,8 +469,12 @@ void RunUnitAssignmentGrid(
 
 		assignmentRecord = &LanceAssignments[selectedAssignmentIndex];
 		unitCardRecord = &UnitSelectionCards[selectedUnitCardIndex];
-		if (exitRequested != FALSE && selectedLanceSlot == 0x0004)
+		/* 2507:3A4B-3A91 skips assignment for every exit request.
+		 * Only the EXIT row needs its selection moved back to slot zero. */
+		if (exitRequested != FALSE)
 		{
+			if (selectedLanceSlot != 0x0004)
+				goto advance_assignment_selection;
 			selectedLanceSlot = 0x0000;
 			selectedAssignmentIndex = lanceGroupBase;
 			assignmentRecord =
@@ -484,6 +488,12 @@ void RunUnitAssignmentGrid(
 		if (unitCardRecord->assignmentSlot != REVENGE_ASSIGNMENT_SLOT_NONE &&
 			(unitCardRecord->assignmentSlot >> 0x02) != (byte)lanceGroupIndex)
 			goto advance_assignment_selection;
+
+		/* A surviving unit can carry a card number from the last mission.
+		 * Replacing it can toggle the new card's display flag even when it
+		 * has no owner. Never use the signed FFh sentinel as an array index. */
+		if (unitCardRecord->assignmentSlot == REVENGE_ASSIGNMENT_SLOT_NONE)
+			unitCardRecord->state |= 0x01;
 
 		/* 2507:3AB8-4080.  Bit 2 records whether an assignment slot is
 		 * occupied.  The original toggles it before dispatching between the
@@ -597,8 +607,8 @@ void RunUnitAssignmentGrid(
 				DRAW_UNIT_CARD(selectedUnitCardIndex, 0x0001);
 
 				assignmentRecord->style ^= 0x04;
-				assignmentRecord->persistentUnitSlot =
-					(byte)selectedUnitCardIndex;
+				/* 2507:3E61 leaves the swapped unit off the card list. */
+				assignmentRecord->persistentUnitSlot = REVENGE_UNIT_SLOT_NONE;
 				assignmentRecord->liveUnitSlot =
 					(byte)selectedAssignmentIndex;
 				pilotId = assignmentRecord->pilotId;

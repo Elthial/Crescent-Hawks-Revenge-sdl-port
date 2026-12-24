@@ -8,6 +8,7 @@
 #include <string.h>
 
 uint16 Roll2D6(void);
+uint32 CalculateSelectedWeaponRating(uint32 weaponMask, const uint16 *weaponCounts);
 word16 CountOrRemoveUnitHeatSinks(
 	RevengeUnitRecord *unitRecord,
 	word16 removeInstalledHeatSinks);
@@ -16,6 +17,55 @@ void ResetLiveUnitState(uint16 unitIndex);
 byte AssignScenarioLanceAllegiances(word16 scenarioAllegianceIndex);
 word16 IsCurrentLanceLeader(word16 unitIndex);
 void RebuildLanceFormationAfterLeaderLoss(word16 lanceBaseUnitIndex);
+
+_Static_assert(sizeof(SharedGraphicsBackingBuffers) /
+	sizeof(SharedGraphicsBackingBuffers[0]) > 0x25, "last pilot portrait");
+_Static_assert(sizeof(UnitEditorSectionEnabled) ==
+	8 * LANCE_EDITOR_SECTION_COUNT, "final lance confirmation row");
+
+word16 ValidateLanceConfiguration(word16 selectionFamily);
+word16 ValidatePilotConfiguration(word16 selectionFamily);
+
+static void VerifyLanceValidation(void)
+{
+	const word16 row = 7 * LANCE_EDITOR_SECTION_COUNT;
+	UnitEditorScenarioCardCount = UnitEditorPilotCardCount = 1;
+	UnitEditorScenarioGroupCount = 1;
+	UnitSelectionCards[0].state = 1;
+	UnitEditorSectionEnabled[row] = 1;
+	UnitEditorSectionEnabled[row + 1] = UnitEditorSectionEnabled[row + 2] = 0;
+	UnitEditorLanceSlotCount[0] = 4;
+	UnitEditorLanceSlotCount[1] = 1;
+	for (int i = 0; i < 4; ++i)
+		LanceAssignments[i].liveUnitSlot = (byte)i;
+	LanceAssignments[4].liveUnitSlot = REVENGE_UNIT_SLOT_NONE;
+	assert(ValidatePilotConfiguration(7));
+	assert(ValidateLanceConfiguration(7));
+	assert(UnitEditorSectionEnabled[row + 3]);
+	UnitEditorSectionEnabled[row] = 0;
+	UnitEditorSectionEnabled[row + 1] = 1;
+	assert(!ValidatePilotConfiguration(7));
+	assert(!ValidateLanceConfiguration(7));
+	assert(!UnitEditorSectionEnabled[row + 3]);
+	UnitEditorLanceSlotCount[1] = 0;
+	assert(ValidateLanceConfiguration(7));
+}
+
+static void VerifyWeaponRatingMask(void)
+{
+	uint16 counts[WEAPON_DEFINITION_COUNT] = {0};
+	counts[0] = 1;
+	counts[16] = 2;
+	/* OR BX,BP at 0800:075A includes slot zero for a high-word
+	 * selection. An already selected low slot is counted once. */
+	assert(CalculateSelectedWeaponRating(0x00000001UL, counts) == 3);
+	assert(CalculateSelectedWeaponRating(0x00010000UL, counts) == 9);
+	assert(CalculateSelectedWeaponRating(0x00010001UL, counts) == 9);
+	counts[6] = 0x0101;
+	counts[22] = 1;
+	assert(CalculateSelectedWeaponRating(0x00400000UL, counts) == 19);
+	assert(CalculateSelectedWeaponRating(0, counts) == 0);
+}
 
 static void VerifyDiceSequence(void)
 {
@@ -211,6 +261,8 @@ static void VerifyLanceFormationPropagation(void)
 int main(void)
 {
 	VerifyDiceSequence();
+	VerifyWeaponRatingMask();
+	VerifyLanceValidation();
 	VerifyHeatSinkAccounting();
 	VerifyWeaponHeatScale();
 	VerifyUnitRecordViews();

@@ -502,7 +502,9 @@ word16 SelectTacticalMoveDestination(
 	byte savedRouteY;
 	word16 unitType;
 
-	SceneUnitRoutes[0x00] = SavedTacticalRoute;
+	/* 2208:28B4 pushes the destination first. 0800:554B reads
+	 * its source from BP+6 and saves the leader's eleven route bytes. */
+	SavedTacticalRoute = SceneUnitRoutes[0x00];
 	savedRouteX = UnitRouteTargetMapX[0x00];
 	savedRouteY = UnitRouteTargetMapY[0x00];
 	unitType = PersistentUnitRoster[unitIndex].unitTypeId;

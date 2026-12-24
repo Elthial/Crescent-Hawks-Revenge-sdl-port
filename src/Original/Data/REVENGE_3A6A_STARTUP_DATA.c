@@ -110,6 +110,6 @@ word16 MouseCursorBackingSourceTileX = 0x0000;
 word16 MouseCursorBackingSourcePixelY = 0x0008;
 word16 MouseCursorBackingWidthTiles = 0x0002;
 word16 MouseCursorBackingHeightPixels = 0x0010;
-byte *SharedGraphicsBackingBuffers[0x20];
+byte *SharedGraphicsBackingBuffers[LANCE_EDITOR_GRAPHICS_BUFFER_COUNT];
 byte *VideoFramebuffer;
 word16 ResourceRuntimeInitialized;

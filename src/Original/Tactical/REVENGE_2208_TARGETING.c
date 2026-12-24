@@ -554,7 +554,8 @@ word16 SelectTacticalMoveDestinationInput(
 	TacticalSelectedUnitIndex = 0xFFFF;
 	remainingPoints = unitIndex == 0x18 ? 0x01 : 0x04;
 	route = &SceneUnitRoutes[unitIndex];
-	*route = SavedTacticalRoute;
+	/* 2208:1013 snapshots this unit. Escape reverses the copy at 135Eh. */
+	SavedTacticalRoute = *route;
 	savedUnitMapX = UnitRouteTargetMapX[unitIndex];
 	savedUnitMapY = UnitRouteTargetMapY[unitIndex];
 	route->waypointIndex = 0x00;
