@@ -38,18 +38,36 @@ repository organization and annotation readability work.
 
 ## Scripted comparison with DOSBox-X
 
-On one continuous winning route, both SDL builds matched DOSBox-X across
-26 victories and 9,630 combat steps. The final saves were byte-identical.
-Manual play and alternate routes still need separate checks.
+See the [campaign discrepancy TODO](CAMPAIGN_TODO.md) for the assembly
+references and remaining checks. On the 55-order route, DOSBox-X and the
+instrumented Release SDL build matched at 9,735 checkpoints through 26 wins
+and entry to stage 21. The 25,024-byte saves were identical. With 32 idle
+passes per advance, all 9,630 combat steps matched, including the recovery
+counters and active projectile fields. These runs bypassed presentation
+waits and supplied choices and orders directly.
+
+The DOS shell environment changes the segment word read as a targeting mask
+at DS:3D78. To reproduce a specific layout, set `REVENGE_DOS_LOAD_SEGMENT`
+to the hexadecimal **EXE load segment** before starting SDL. This changes
+relocated image bytes read as data. Host pointer resolution stays at its
+canonical addresses. An unset or invalid value uses 0822h.
+
+| DOSBox-X shell environment size | Load segment | DS | 55 orders |
+| --- | --- | --- | --- |
+| 720 (reference default) | 0822 | 3A8C | Win S at step 430 |
+| 176 | 0800 | 3A6A | Lose K at step 867 |
+| 4272 | 0900 | 3B6A | Lose K at step 867 |
+
+At 0800h both systems also won K at 949 and lost L at 245 on the
+58-order route. Taking the other choice in B lost C at 3,890.
 
 ## Remaining validation
 
 ### DOSBox-X parity checklist
 
-- [ ] **Opening timing.** Trace lance selection, scene presentation and
-  tactical setup at the same emulator settings. Explain or fix the gap to
-  first combat (144 SDL ticks versus 151 DOS ticks). Recheck the 22-tick
-  battle transitions after any change.
+- [ ] **Opening timing.** At 100,000 cycles DOSBox-X took 148 ticks
+  versus 144 in SDL. Both battle 2 and 3 exits took 22 ticks. Check
+  continuous real-time play separately from the fixed-pass comparison.
 - [ ] **Keyboard and mouse.** Play through menus, lance selection, movement,
   targeting and order cancellation with each input method. Compare selected
   units, issued orders and resulting game state against DOSBox-X.
