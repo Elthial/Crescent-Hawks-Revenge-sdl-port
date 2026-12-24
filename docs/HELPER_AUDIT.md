@@ -96,9 +96,9 @@ Applied on 2026-09-28:
 
 - The tactical backing-buffer accessors now use the generic split-word
   `HostFarPointer_LoadWords`/`HostFarPointer_StoreWords` Support bridge.
-- Keyboard host polling terminates directly at `SDLBackend_InputPending` and
-  `SDLBackend_ReadRawKeypress`; DOS ring-buffer control remains in the two
-  original keyboard procedures.
+- The current SDL event pump supplies make and break codes to the recovered
+  IRQ1 handler at 3037:0510. It supplies mouse events to 0800:3772 according
+  to the registered INT 33h mask.
 - Digital-audio DS views and resource-descriptor initialization moved to
   `src/Support/representation.c`.
 - Digital descriptor/callback resolution moved to
@@ -123,13 +123,13 @@ Applied: the disabled block containing this artifact was removed on
 
 ## Verification observations
 
-- All 785 known executable procedures remain inventoried by original address.
+- All 791 known executable procedures remain inventoried by original address.
 - Two non-procedure evidence rows are retained explicitly: `1A1F:29BB` is a
   reference to `0800:29BB`, while `2D1B:0000` is a segment-leading data byte.
 - Annotation and preservation filenames have one-to-one parity.
 - No SDL header or direct SDL call appears in `src/Original`.
-- All 197 `Verified [SDL]` rows name their platform redirect.
-- The behavioral audit is complete: 588 rows are `Verified`, 197 are
+- All 203 `Verified [SDL]` rows name their platform redirect.
+- The behavioral audit is complete: 588 rows are `Verified`, 203 are
   `Verified [SDL]`, and none remain `Unchecked`.
 - Every flat `src/Original` translation unit is admitted to the runtime.
 
@@ -180,7 +180,7 @@ in `src/Support/video_bridge.c` as `Video_ResolveIndexedRenderTarget` and
 claimed for either adapter.
 
 `tools/Test-PreservationLedgers.ps1` now prevents recurrence by checking all
-787 evidence rows and 785 executable procedure rows for missing paths,
+793 evidence rows and 791 executable procedure rows for missing paths,
 duplicate addresses, unexplained duplicate C names, non-final verification
 statuses, addressless static functions, and direct SDL use in `src/Original`.
 

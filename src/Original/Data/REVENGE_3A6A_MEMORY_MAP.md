@@ -1368,10 +1368,15 @@ XREF DS:7A73; xrefs AdvanceTerrainDamageState
 DS:7B1C  [V] SpriteClipLeftTile_7B1C through SpriteClipBottomPixel_7B22; active clipped-sprite bounds; xrefs DrawClippedSprite and adapter-specific sprite decoders
 DS:7D67  [P] Sprite clipping-bound mirror at 7D67-7D6D; exact copy of 7B1C-7B22; xrefs DrawClippedSprite
 DS:7FA0  [V] MouseButtonState; current button bitmask sampled with interrupts disabled.
-DS:7FA4  [V] PendingMouseButtonEvent; latched mouse event cleared after polling.
+DS:7FA2  [V] MouseMiddleButtonMask replaces bit 2 when nonzero.
+DS:7FA4  [V] PendingMouseButtonEvent accumulates changed button bits until polling.
+DS:7FA6  [V] MouseButtonPressed latches one on nonzero callback state.
 DS:7FAA  [V] MouseY; current mouse Y coordinate used to select a region row.
 DS:7FB2  [V] MouseInputDisabled; nonzero bypasses mouse processing in selection loops.
 DS:800A  [V] SoundEffectsEnabled; SOUND option and PC-speaker/digital effect gate; xrefs ServiceMusicAndCheckKeyboardInput, PlayPCSpeakerEffectByIndex, PlayDigitalWeaponEffect
+DS:800C  [V] RequestedMusicEnabled is toggled by Alt+M.
+DS:800E  [V] NarrationMode cycles through 0-2 on Alt+V.
+DS:8010  [V] Keyboard translation mode defaults to 0110h.
 DS:8014  [V] Seg426B.MusicDriverMode aliases 426B:0004. InitializeMusicDriver writes 01h for drivers 0-3 and 02h for driver 4.
 XREF DS:8106; xrefs BeginTerrainDamageAtCell and staged updater 2007:042A
 XREF DS:810C; xrefs REVENGE_1A1F_SCENARIO.c:1701, REVENGE_1A1F_SCENARIO.c:1702

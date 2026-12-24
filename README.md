@@ -21,12 +21,12 @@ chain.
 Version 1.0 is supported and tested only on 64-bit Windows. The code is intended
 to remain portable, but other host platforms are not release-qualified.
 
-- All 785 known executable procedures are present in `src/Original`.
+- All 791 known executable procedures are present in `src/Original`.
 - 588 procedures are `Verified` against assembly.
-- 197 procedures are `Verified [SDL]` at a documented platform boundary.
+- 203 procedures are `Verified [SDL]` at a documented platform boundary.
 - Two ledger rows are retained as non-procedure evidence.
 - No procedure remains `Unchecked` or partially verified.
-- All 785 procedures are validated in the readable reconstructed-C model.
+- All 791 procedures are validated in the readable reconstructed-C model.
 - The SDL Release suite contains 72 tests. The asset-independent headless suite
   contains 68.
 - Manual acceptance testing has completed the first six campaign missions.

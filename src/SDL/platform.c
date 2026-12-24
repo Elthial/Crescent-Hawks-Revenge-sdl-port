@@ -29,7 +29,9 @@ static uint64_t speakerHoldTime;
 static uint64_t pitPhase;
 static uint64_t pitPeriod = UINT64_C(1000000000) * 0x10000;
 static uint64_t nextVideoPresentTick;
-static byte previousMouseButtons;
+static SDL_MouseButtonFlags mouseButtons;
+static bool keyboardInstalled;
+static word16 mouseCallbackMask;
 
 enum
 {
@@ -199,7 +201,7 @@ static void ResetEgaPalette(void)
         SetEgaColor((byte)color, defaultEgaColors[color]);
 }
 
-static byte GetSet1ScanCode(SDL_Scancode scanCode)
+static word16 GetSet1ScanCode(SDL_Scancode scanCode)
 {
     switch (scanCode)
     {
@@ -230,8 +232,13 @@ static byte GetSet1ScanCode(SDL_Scancode scanCode)
     case SDL_SCANCODE_P: return 0x19;
     case SDL_SCANCODE_LEFTBRACKET: return 0x1A;
     case SDL_SCANCODE_RIGHTBRACKET: return 0x1B;
-    case SDL_SCANCODE_RETURN:
-    case SDL_SCANCODE_KP_ENTER: return 0x1C;
+    case SDL_SCANCODE_RETURN: return 0x1C;
+    case SDL_SCANCODE_LCTRL: return 0x1D;
+    case SDL_SCANCODE_LSHIFT: return 0x2A;
+    case SDL_SCANCODE_RSHIFT: return 0x36;
+    case SDL_SCANCODE_KP_MULTIPLY: return 0x37;
+    case SDL_SCANCODE_LALT: return 0x38;
+    case SDL_SCANCODE_CAPSLOCK: return 0x3A;
     case SDL_SCANCODE_A: return 0x1E;
     case SDL_SCANCODE_S: return 0x1F;
     case SDL_SCANCODE_D: return 0x20;
@@ -266,40 +273,41 @@ static byte GetSet1ScanCode(SDL_Scancode scanCode)
     case SDL_SCANCODE_F8: return 0x42;
     case SDL_SCANCODE_F9: return 0x43;
     case SDL_SCANCODE_F10: return 0x44;
-    case SDL_SCANCODE_HOME: return 0x47;
-    case SDL_SCANCODE_UP: return 0x48;
-    case SDL_SCANCODE_PAGEUP: return 0x49;
-    case SDL_SCANCODE_LEFT: return 0x4B;
-    case SDL_SCANCODE_RIGHT: return 0x4D;
-    case SDL_SCANCODE_END: return 0x4F;
-    case SDL_SCANCODE_DOWN: return 0x50;
-    case SDL_SCANCODE_PAGEDOWN: return 0x51;
-    case SDL_SCANCODE_DELETE: return 0x53;
+    case SDL_SCANCODE_NUMLOCKCLEAR: return 0x45;
+    case SDL_SCANCODE_SCROLLLOCK: return 0x46;
+    case SDL_SCANCODE_KP_7: return 0x47;
+    case SDL_SCANCODE_KP_8: return 0x48;
+    case SDL_SCANCODE_KP_9: return 0x49;
+    case SDL_SCANCODE_KP_MINUS: return 0x4A;
+    case SDL_SCANCODE_KP_4: return 0x4B;
+    case SDL_SCANCODE_KP_5: return 0x4C;
+    case SDL_SCANCODE_KP_6: return 0x4D;
+    case SDL_SCANCODE_KP_PLUS: return 0x4E;
+    case SDL_SCANCODE_KP_1: return 0x4F;
+    case SDL_SCANCODE_KP_2: return 0x50;
+    case SDL_SCANCODE_KP_3: return 0x51;
+    case SDL_SCANCODE_KP_0: return 0x52;
+    case SDL_SCANCODE_KP_PERIOD: return 0x53;
+    case SDL_SCANCODE_NONUSBACKSLASH: return 0x56;
+    case SDL_SCANCODE_F11: return 0x57;
+    case SDL_SCANCODE_F12: return 0x58;
+    case SDL_SCANCODE_KP_ENTER: return 0xE01C;
+    case SDL_SCANCODE_RCTRL: return 0xE01D;
+    case SDL_SCANCODE_KP_DIVIDE: return 0xE035;
+    case SDL_SCANCODE_PRINTSCREEN: return 0xE037;
+    case SDL_SCANCODE_RALT: return 0xE038;
+    case SDL_SCANCODE_HOME: return 0xE047;
+    case SDL_SCANCODE_UP: return 0xE048;
+    case SDL_SCANCODE_PAGEUP: return 0xE049;
+    case SDL_SCANCODE_LEFT: return 0xE04B;
+    case SDL_SCANCODE_RIGHT: return 0xE04D;
+    case SDL_SCANCODE_END: return 0xE04F;
+    case SDL_SCANCODE_DOWN: return 0xE050;
+    case SDL_SCANCODE_PAGEDOWN: return 0xE051;
+    case SDL_SCANCODE_INSERT: return 0xE052;
+    case SDL_SCANCODE_DELETE: return 0xE053;
     default: return 0x00;
     }
-}
-
-static byte TranslateScanCode(byte scanCode)
-{
-    static const byte scanCodeTranslation[0x59] =
-    {
-        0x7F, 0x6E, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07,
-        0x08, 0x09, 0x0A, 0x0B, 0x0C, 0x0D, 0x0F, 0x10,
-        0x11, 0x12, 0x13, 0x14, 0x15, 0x16, 0x17, 0x18,
-        0x19, 0x1A, 0x1B, 0x1C, 0x2B, 0x3A, 0x1F, 0x20,
-        0x21, 0x22, 0x23, 0x24, 0x25, 0x26, 0x27, 0x28,
-        0x29, 0x01, 0x2C, 0x1D, 0x2E, 0x2F, 0x30, 0x31,
-        0x32, 0x33, 0x34, 0x35, 0x36, 0x37, 0x39, 0x64,
-        0x3C, 0x3D, 0x1E, 0x70, 0x71, 0x72, 0x73, 0x74,
-        0x75, 0x76, 0x77, 0x78, 0x79, 0x5A, 0x7D, 0x5B,
-        0x60, 0x65, 0x69, 0x5C, 0x61, 0x66, 0x6A, 0x5D,
-        0x62, 0x67, 0x63, 0x68, 0x7F, 0x7F, 0x7F, 0x7A,
-        0x7B
-    };
-
-    if (scanCode >= sizeof(scanCodeTranslation))
-        return 0x7F;
-    return scanCodeTranslation[scanCode];
 }
 
 int SDLBackend_Open(void)
@@ -343,7 +351,7 @@ int SDLBackend_Open(void)
     ResetEgaPalette();
     memset(indexedFramebuffer, 0, sizeof(indexedFramebuffer));
     SDLBackend_ProgramPITChannel0(0);
-    previousMouseButtons = 0x00;
+    mouseButtons = 0;
     if (!SDLBackend_OpenAudio())
         goto failed;
     RevengeTrace("video: SDL window ready window=%p renderer=%p\n",
@@ -573,100 +581,38 @@ static void PresentPendingVideoFrame(void)
     nextVideoPresentTick = now + videoPresentPeriod;
 }
 
-word16 SDLBackend_InputPending(void)
-{
-    SDL_Event event;
-
-    /* DOS tested the keyboard controller without waiting.  Sleeping here
-       turns the preserved queue-drain loops into multi-second stalls when a
-       held key has generated repeat make codes. */
-    SDLBackend_ServiceTimers();
-    PresentPendingVideoFrame();
-    if (SmokeInputPending() != FALSE)
-        return 0x00FF;
-    SDL_PumpEvents();
-    if (SDL_PeepEvents(
-        &event,
-        0x01,
-        SDL_PEEKEVENT,
-        SDL_EVENT_QUIT,
-        SDL_EVENT_QUIT) > 0x00)
-        return 0x00FF;
-    if (SDL_PeepEvents(
-        &event,
-        0x01,
-        SDL_PEEKEVENT,
-        SDL_EVENT_KEY_DOWN,
-        SDL_EVENT_KEY_DOWN) > 0x00)
-        return 0x00FF;
-    return 0x0000;
-}
-
-uint16 SDLBackend_ReadRawKeypress(void)
-{
-    SDL_Event event;
-    byte scanCode;
-    byte keyId;
-    byte modifierFlags;
-
-    for (;;)
-    {
-        SDLBackend_ServiceTimers();
-        PresentPendingVideoFrame();
-        if (SmokeInputPending() != FALSE)
-            return ReadSmokeInput();
-        if (!SDL_WaitEventTimeout(&event, 0x08))
-            continue;
-        if (event.type == SDL_EVENT_QUIT)
-            return 0x006E;
-		if (event.type == SDL_EVENT_KEY_UP)
-			continue;
-        if (event.type != SDL_EVENT_KEY_DOWN)
-            continue;
-
-		/* SDL repeat key-down events are the host equivalent of the repeated
-		 * make codes generated by the original PC keyboard controller. */
-        scanCode = GetSet1ScanCode(event.key.scancode);
-        if (scanCode == 0x00)
-            continue;
-
-        keyId = TranslateScanCode(scanCode);
-		RevengeTrace("input: key scancode=%02X key=%02X repeat=%u\n",
-			scanCode, keyId, event.key.repeat ? 0x01 : 0x00);
-        modifierFlags = 0x00;
-        if ((event.key.mod & SDL_KMOD_SHIFT) != 0)
-            modifierFlags |= 0x01;
-        if ((event.key.mod & SDL_KMOD_CTRL) != 0)
-            modifierFlags |= 0x02;
-        if ((event.key.mod & SDL_KMOD_ALT) != 0)
-            modifierFlags |= 0x04;
-        return ((uint16)modifierFlags << 0x08) | keyId;
-    }
-}
-
 void SDLBackend_InstallKeyboardHandlers(void)
 {
+    SDL_Keymod mods = SDL_GetModState();
     SDL_FlushEvents(SDL_EVENT_KEY_DOWN, SDL_EVENT_KEY_UP);
+    /* BIOS data area bytes 0040:0017, 0018 and 0096. */
+    InitializeKeyboardModifiers(
+        ((mods & SDL_KMOD_CAPS) ? 0x40 : 0) | ((mods & SDL_KMOD_NUM) ? 0x20 : 0) |
+        ((mods & SDL_KMOD_LSHIFT) ? 2 : 0) | ((mods & SDL_KMOD_RSHIFT) ? 1 : 0),
+        ((mods & SDL_KMOD_LALT) ? 2 : 0) | ((mods & SDL_KMOD_LCTRL) ? 1 : 0),
+        ((mods & SDL_KMOD_RALT) ? 8 : 0) | ((mods & SDL_KMOD_RCTRL) ? 4 : 0));
+    keyboardInstalled = true;
 }
 
 void SDLBackend_RestoreKeyboardHandlers(void)
 {
+    keyboardInstalled = false;
     SDL_FlushEvents(SDL_EVENT_KEY_DOWN, SDL_EVENT_KEY_UP);
 }
 
-void ReadMouseInputState(MouseInputState *state)
+void SDLBackend_SetMouseCallbackMask(word16 mask)
 {
-    float windowX;
-    float windowY;
+    mouseCallbackMask = mask;
+}
+
+static void DispatchMouseEvent(word16 reason, float windowX, float windowY)
+{
+    MouseInputState state;
     float logicalX;
     float logicalY;
-    SDL_MouseButtonFlags hostButtons;
-    byte buttons;
 
-    if (state == NULL)
+    if (!(reason & mouseCallbackMask))
         return;
-    SDL_PumpEvents();
-    hostButtons = SDL_GetMouseState(&windowX, &windowY);
     logicalX = windowX;
     logicalY = windowY;
     if (renderer != NULL)
@@ -681,17 +627,83 @@ void ReadMouseInputState(MouseInputState *state)
     if (logicalY >= VIDEO_SCREEN_HEIGHT)
         logicalY = VIDEO_SCREEN_HEIGHT - 0x01;
 
-    buttons = 0x00;
-    if ((hostButtons & SDL_BUTTON_LMASK) != 0x00)
-        buttons |= MOUSE_BUTTON_LEFT;
-    if ((hostButtons & SDL_BUTTON_RMASK) != 0x00)
-        buttons |= MOUSE_BUTTON_RIGHT;
-    state->x = (uint16)logicalX;
-    state->y = (uint16)logicalY;
-    state->buttonState = buttons;
-    state->buttonEvent = (byte)((buttons & (byte)~previousMouseButtons)
-        != 0x00);
-    previousMouseButtons = buttons;
+    state.x = (uint16)logicalX;
+    state.y = (uint16)logicalY;
+    state.buttonState = 0;
+    if (mouseButtons & SDL_BUTTON_LMASK)
+        state.buttonState |= MOUSE_BUTTON_LEFT;
+    if (mouseButtons & SDL_BUTTON_RMASK)
+        state.buttonState |= MOUSE_BUTTON_RIGHT;
+    if (mouseButtons & SDL_BUTTON_MMASK)
+        state.buttonState |= MOUSE_BUTTON_MIDDLE;
+    ServiceMouseInputCallback(&state);
+}
+
+void SDLBackend_PumpInput(void)
+{
+    SDL_Event event;
+
+    SDLBackend_ServiceTimers();
+    PresentPendingVideoFrame();
+    if (SmokeInputPending())
+        QueueRawKeypress(ReadSmokeInput());
+    while (SDL_PollEvent(&event))
+    {
+        switch (event.type)
+        {
+        case SDL_EVENT_QUIT:
+            QueueRawKeypress(0x006E);
+            return;
+        case SDL_EVENT_WINDOW_FOCUS_LOST:
+            InitializeKeyboardModifiers(0, 0, 0);
+            break;
+        case SDL_EVENT_KEY_DOWN:
+        case SDL_EVENT_KEY_UP:
+            if (keyboardInstalled)
+            {
+                word16 scan = GetSet1ScanCode(event.key.scancode);
+                word16 locks = 0;
+                if (scan == 0)
+                    break;
+                if (event.key.mod & SDL_KMOD_CAPS)
+                    locks |= KEYBOARD_LOCK_CAPS;
+                if (event.key.mod & SDL_KMOD_NUM)
+                    locks |= KEYBOARD_LOCK_NUM;
+                if (event.type == SDL_EVENT_KEY_UP)
+                    scan |= 0x80;
+                HandleKeyboardScanCode(scan, locks);
+            }
+            break;
+        case SDL_EVENT_MOUSE_MOTION:
+            mouseButtons = event.motion.state;
+            DispatchMouseEvent(1, event.motion.x, event.motion.y);
+            break;
+        case SDL_EVENT_MOUSE_BUTTON_DOWN:
+        case SDL_EVENT_MOUSE_BUTTON_UP:
+        {
+            /* INT 33h AX=0Ch uses pairs of press/release bits in
+             * left, right, middle order. BX still includes all buttons. */
+            word16 reason;
+            if (event.button.button < SDL_BUTTON_LEFT ||
+                event.button.button > SDL_BUTTON_RIGHT)
+                break;
+            reason = event.button.button == SDL_BUTTON_LEFT ? 0x02 :
+                event.button.button == SDL_BUTTON_RIGHT ? 0x08 : 0x20;
+            if (event.type == SDL_EVENT_MOUSE_BUTTON_DOWN)
+                mouseButtons |= SDL_BUTTON_MASK(event.button.button);
+            else
+            {
+                mouseButtons &= ~SDL_BUTTON_MASK(event.button.button);
+                reason <<= 1;
+            }
+            if (!(reason & mouseCallbackMask))
+                break;
+            DispatchMouseEvent(reason, event.button.x, event.button.y);
+            /* Let the game observe a press before its queued release. */
+            return;
+        }
+        }
+    }
 }
 
 void SDLBackend_SetMouseVisible(uint16 visible)

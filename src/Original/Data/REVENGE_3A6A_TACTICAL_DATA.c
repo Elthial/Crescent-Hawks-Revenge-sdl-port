@@ -403,6 +403,8 @@ word16 MouseCursorHideDepth;
 word16 MouseDriverDoubleX;
 word16 MouseDriverInstalled;
 word16 MouseButtonState;
+word16 MouseMiddleButtonMask;
+word16 MouseButtonPressed;
 word16 MouseY;
 word16 MouseInputDisabled;
 int16 MouseCursorMinX;

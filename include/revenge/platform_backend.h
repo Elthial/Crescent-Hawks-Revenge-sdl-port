@@ -82,10 +82,10 @@ void SDLBackend_ClearIndexedFramebuffer(byte color);
 void SDLBackend_DrawIndexedPixel(uint16 x, uint16 y, byte color);
 int SDLBackend_PresentIndexedFramebuffer(void);
 
-word16 SDLBackend_InputPending(void);
-uint16 SDLBackend_ReadRawKeypress(void);
+void SDLBackend_PumpInput(void);
 void SDLBackend_InstallKeyboardHandlers(void);
 void SDLBackend_RestoreKeyboardHandlers(void);
+void SDLBackend_SetMouseCallbackMask(word16 mask);
 void SDLBackend_SetMouseVisible(uint16 visible);
 void SDLBackend_SetMousePosition(int16 logicalX, int16 logicalY);
 

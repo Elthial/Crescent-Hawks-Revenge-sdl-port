@@ -257,15 +257,13 @@ uint32 SDLBackend_GetBIOSTickCount(void)
     return result;
 }
 
-word16 SDLBackend_InputPending(void)
+void SDLBackend_PumpInput(void)
 {
-    return fakeBackend.inputPending;
-}
-
-uint16 SDLBackend_ReadRawKeypress(void)
-{
-    fakeBackend.inputPending = FALSE;
-    return fakeBackend.rawKeypress;
+    if (fakeBackend.inputPending)
+    {
+        fakeBackend.inputPending = FALSE;
+        QueueRawKeypress(fakeBackend.rawKeypress);
+    }
 }
 
 int SDLBackend_PollQuit(void)
@@ -291,16 +289,11 @@ void SDLBackend_Delay(uint32_t milliseconds)
 
 void SDLBackend_InstallKeyboardHandlers(void)
 {
+    InitializeKeyboardModifiers(0, 0, 0);
 }
 
 void SDLBackend_RestoreKeyboardHandlers(void)
 {
-}
-
-void ReadMouseInputState(MouseInputState *state)
-{
-    *state = fakeBackend.mouse;
-    fakeBackend.mouse.buttonEvent = FALSE;
 }
 
 byte SDLBackend_GetVideoMode(void)
@@ -356,6 +349,11 @@ void SDLBackend_WaitVerticalRetrace(byte waitForRetraceStart)
 {
     fakeBackend.firstByte = waitForRetraceStart;
     ++fakeBackend.retraceCount;
+}
+
+void SDLBackend_SetMouseCallbackMask(word16 mask)
+{
+    (void)mask;
 }
 
 void SDLBackend_SetMouseVisible(uint16 visible)

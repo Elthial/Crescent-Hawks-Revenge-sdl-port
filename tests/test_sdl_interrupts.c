@@ -119,12 +119,60 @@ static void TestSpeechHold(void)
     assert(clockTicks - before <= (gameElapsed + 1) / 54);
 }
 
+static void TestInput(void)
+{
+    SDL_Event event = { 0 };
+    InstallKeyboardHandlers();
+    event.type = SDL_EVENT_KEY_DOWN;
+    event.key.scancode = SDL_SCANCODE_LALT;
+    assert(SDL_PushEvent(&event));
+    event.key.scancode = SDL_SCANCODE_M;
+    assert(SDL_PushEvent(&event));
+    event.type = SDL_EVENT_KEY_UP;
+    event.key.scancode = SDL_SCANCODE_LALT;
+    assert(SDL_PushEvent(&event));
+    RequestedMusicEnabled = TRUE;
+    assert(KeyboardInputPending());
+    assert(!RequestedMusicEnabled);
+    assert(ReadRawKeypress() == 0x043C);
+    assert(ReadRawKeypress() == 0x0434);
+    assert(!KeyboardInputPending());
+
+    MouseDriverInstalled = TRUE;
+    MouseCursorUpdateLock = 1;
+    SDLBackend_SetMouseCallbackMask(0x1F);
+    event.type = SDL_EVENT_MOUSE_MOTION;
+    event.motion.state = SDL_BUTTON_MMASK;
+    assert(SDL_PushEvent(&event));
+    assert(!KeyboardInputPending());
+    assert(MouseButtonState == 4 && PendingMouseButtonEvent == 4);
+    PendingMouseButtonEvent = 0;
+    event.type = SDL_EVENT_MOUSE_BUTTON_DOWN;
+    event.button.button = SDL_BUTTON_RIGHT;
+    assert(SDL_PushEvent(&event));
+    event.type = SDL_EVENT_MOUSE_BUTTON_UP;
+    assert(SDL_PushEvent(&event));
+    assert(!KeyboardInputPending());
+    assert(MouseButtonState == 6 && PendingMouseButtonEvent == 2);
+    PendingMouseButtonEvent = 0;
+    assert(!KeyboardInputPending());
+    assert(MouseButtonState == 4 && PendingMouseButtonEvent == 2);
+    SDLBackend_SetMouseCallbackMask(0);
+    event.type = SDL_EVENT_MOUSE_MOTION;
+    event.motion.state = 0;
+    assert(SDL_PushEvent(&event));
+    assert(!KeyboardInputPending());
+    assert(MouseButtonState == 4);
+    RestoreKeyboardHandlers();
+}
+
 int main(void)
 {
     assert(SDL_Init(SDL_INIT_EVENTS));
     TestIRQ0();
     TestDigitalCompletion();
     TestSpeechHold();
+    TestInput();
     SDL_Quit();
     return 0;
 }

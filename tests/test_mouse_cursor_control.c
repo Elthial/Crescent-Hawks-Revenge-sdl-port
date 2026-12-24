@@ -42,7 +42,7 @@ int main(void)
 	MouseCursorBitmap = cursorBitmap;
 	fakeBackend.mouse.x = 0x0030;
 	fakeBackend.mouse.y = 0x0040;
-	ServiceMouseInputCallback();
+	ServiceMouseInputCallback(&fakeBackend.mouse);
 	assert(MouseCursorRequestedX == 0x000A);
 	assert(MouseY == 0x0014);
 	MouseDriverInstalled = TRUE;
@@ -76,8 +76,7 @@ int main(void)
 	fakeBackend.mouse.x = 0x001E;
 	fakeBackend.mouse.y = 0x0028;
 	fakeBackend.mouse.buttonState = MOUSE_BUTTON_LEFT;
-	fakeBackend.mouse.buttonEvent = TRUE;
-	ServiceMouseInputCallback();
+	ServiceMouseInputCallback(&fakeBackend.mouse);
 	assert(MouseCursorRequestedX == 0x001E);
 	assert(MouseY == 0x0028);
 	assert(MouseButtonState == MOUSE_BUTTON_LEFT);
@@ -85,10 +84,24 @@ int main(void)
 
 	PendingMouseButtonEvent = 0x0000;
 	fakeBackend.mouse.buttonState = 0x00;
-	fakeBackend.mouse.buttonEvent = FALSE;
-	ServiceMouseInputCallback();
+	ServiceMouseInputCallback(&fakeBackend.mouse);
 	assert(MouseButtonState == 0x0000);
 	assert(PendingMouseButtonEvent != 0x0000);
+
+	MouseCursorUpdateLock = 1;
+	MouseButtonPressed = FALSE;
+	PendingMouseButtonEvent = 0;
+	fakeBackend.mouse.buttonState = MOUSE_BUTTON_RIGHT;
+	ServiceMouseInputCallback(&fakeBackend.mouse);
+	assert(PendingMouseButtonEvent == MOUSE_BUTTON_RIGHT);
+	assert(MouseButtonPressed == TRUE);
+	fakeBackend.mouse.buttonState = MOUSE_BUTTON_MIDDLE;
+	ServiceMouseInputCallback(&fakeBackend.mouse);
+	assert(MouseButtonState == 4 && PendingMouseButtonEvent == 6);
+	MouseMiddleButtonMask = MOUSE_BUTTON_LEFT;
+	ServiceMouseInputCallback(&fakeBackend.mouse);
+	assert(MouseButtonState == 1 && PendingMouseButtonEvent == 7);
+	MouseCursorUpdateLock = 0;
 
 	HideMouseCursorOverlay();
 	ShowMouseCursorOverlay();

@@ -39,7 +39,8 @@ enum
     KEY_F2 = 0xC4,
     KEY_F1 = 0xC5,
     MOUSE_BUTTON_LEFT = 0x01,
-    MOUSE_BUTTON_RIGHT = 0x02
+    MOUSE_BUTTON_RIGHT = 0x02,
+    MOUSE_BUTTON_MIDDLE = 0x04
 };
 
 typedef struct MouseInputState
@@ -47,7 +48,6 @@ typedef struct MouseInputState
     uint16 x;
     uint16 y;
     byte buttonState;
-    byte buttonEvent;
 } MouseInputState;
 
 static inline int16 TranslatedExtendedKey(byte keyCode)
@@ -55,6 +55,15 @@ static inline int16 TranslatedExtendedKey(byte keyCode)
     return (int16)(int8_t)keyCode;
 }
 
+enum
+{
+    KEYBOARD_LOCK_CAPS = 0x01,
+    KEYBOARD_LOCK_NUM = 0x02
+};
+
+void InitializeKeyboardModifiers(byte biosFlags, byte extendedFlags, byte enhancedFlags);
+void HandleKeyboardScanCode(word16 scanCode, word16 lockFlags);
+void QueueRawKeypress(word16 rawKeypress);
 word16 KeyboardInputPending(void);
 uint16 ReadRawKeypress(void);
 int8 TranslateKeyCode(void);
@@ -64,7 +73,6 @@ word16 WaitForKeyboardOrMouseInput(void);
 void FlushPendingInput(void);
 void InstallKeyboardHandlers(void);
 void RestoreKeyboardHandlers(void);
-void ReadMouseInputState(MouseInputState *state);
-void ServiceMouseInputCallback(void);
+void ServiceMouseInputCallback(const MouseInputState *state);
 
 #endif

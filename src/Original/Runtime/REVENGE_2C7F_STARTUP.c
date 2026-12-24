@@ -295,9 +295,7 @@ word16 ServiceMusicAndCheckKeyboardInput(void)
 			EnableMusicPlayback();
 		AppliedMusicEnabled = requestedMusicState;
 	}
-	ServiceMouseInputCallback();
-	word16 inputPending = KeyboardInputPending();
-	return inputPending;
+	return KeyboardInputPending();
 }
 
 // 2C7F:045C: Register int16 ReadTranslatedKeypress(void)

@@ -556,6 +556,8 @@ extern word16 MouseCursorHideDepth;
 extern word16 MouseDriverDoubleX;
 extern word16 MouseDriverInstalled;
 extern word16 MouseButtonState;
+extern word16 MouseMiddleButtonMask;
+extern word16 MouseButtonPressed;
 extern word16 MouseY;
 extern word16 MouseInputDisabled;
 extern int16 MouseCursorMinX;

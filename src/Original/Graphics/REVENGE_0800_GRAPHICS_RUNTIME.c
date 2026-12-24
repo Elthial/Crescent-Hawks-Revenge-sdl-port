@@ -1011,6 +1011,7 @@ void InitializeMouseSupport(void)
 	MouseCursorMaxY = 0x00C7;
 	MouseDriverInstalled = TRUE;
 	SDLBackend_SetMousePosition(0x00A0, 0x0064);
+	SDLBackend_SetMouseCallbackMask(0x001F);
 	SDLBackend_SetMouseVisible(FALSE);
 }
 
@@ -1088,7 +1089,7 @@ void CopyVideoRegionToBuffer(
 void ShutdownMouseSupport(void)
 {
 	if (MouseDriverInstalled != FALSE)
-		SDLBackend_SetMouseVisible(FALSE);
+		SDLBackend_SetMouseCallbackMask(0);
 }
 
 void Tandy_LoadPaletteRegisters(const byte *paletteValues)

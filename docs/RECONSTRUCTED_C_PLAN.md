@@ -6,7 +6,7 @@ The preservation source should resemble plausible original C rather than a
 literal dump of decompiler syntax. Readability must come from recovered types,
 names and data relationships—not from redesigning the program.
 
-The readable-C migration is complete: all 785 executable procedures are
+The readable-C migration is complete: all 791 executable procedures are
 `Validated` in [`SOURCE_CONVERSION_TABLE.csv`](SOURCE_CONVERSION_TABLE.csv).
 This document now records the resulting design and the rules for maintaining
 it.
