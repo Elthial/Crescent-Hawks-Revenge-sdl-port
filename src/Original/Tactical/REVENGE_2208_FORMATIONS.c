@@ -293,7 +293,9 @@ void RebuildLanceFormationAfterLeaderLoss(word16 lanceBaseUnitIndex)
 		UnitOverburnOrCloseAssaultEnabled[followerUnitIndex] =
 			UnitOverburnOrCloseAssaultEnabled[leaderUnitIndex];
 
-		if (ScenarioUnitMapX[leaderUnitIndex]
+		/* Keep the order copies above even for malformed formation data. */
+		if (leaderFormationMode < 0x0A && formationSlot < 0x03
+			&& ScenarioUnitMapX[leaderUnitIndex]
 				== UnitRouteTargetMapX[leaderUnitIndex]
 			&& ScenarioUnitMapY[leaderUnitIndex]
 				== UnitRouteTargetMapY[leaderUnitIndex])

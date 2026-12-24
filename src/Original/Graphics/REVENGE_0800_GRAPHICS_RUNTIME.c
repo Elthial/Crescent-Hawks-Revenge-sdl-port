@@ -81,19 +81,19 @@ void CopyVideoRegion(
 
 	if (hostIndexedCopy != FALSE)
 	{
-		word16 row;
-		word16 pixelWidth = width << 0x03;
-		word16 sourcePixelX = (word16)sourceX << 0x03;
-		word16 destinationPixelX = (word16)destinationX << 0x03;
-
-		for (row = 0x0000; row < height; ++row)
+		/* 0800:2C30-2C52: VGA REP MOVSW advances SI and DI as
+		 * words. Window 0Fh runs through FA00h and wraps mid-row.
+		 * The EGA host pages also store one byte per decoded pixel. */
+		word16 sourceOffset = (word16)(sourceY * VIDEO_SCREEN_WIDTH + sourceX * 8);
+		word16 destinationOffset = (word16)(destinationY * VIDEO_SCREEN_WIDTH + destinationX * 8);
+		word16 pixelWidth = (word16)(width * 8);
+		for (word16 row = 0; row < height; ++row)
 		{
-			memmove(destinationBase +
-				(uint32)(destinationY + row) * VIDEO_SCREEN_WIDTH +
-				destinationPixelX,
-				sourceBase + (uint32)(sourceY + row) * VIDEO_SCREEN_WIDTH +
-				sourcePixelX,
-				pixelWidth);
+			for (word16 x = 0; x < pixelWidth; ++x)
+				destinationBase[(word16)(destinationOffset + x)] =
+					sourceBase[(word16)(sourceOffset + x)];
+			sourceOffset += VIDEO_SCREEN_WIDTH;
+			destinationOffset += VIDEO_SCREEN_WIDTH;
 		}
 		return;
 	}
@@ -160,13 +160,12 @@ void CopyVideoRegion(
 			break;
 		}
 
-		const byte *sourceRow = sourceBase + sourceScanlineOffset;
-		byte *destinationRow = destinationBase + destinationScanlineOffset;
 		for (word16 columnByte = 0x00;
 			columnByte < rowByteCount;
 			++columnByte)
 		{
-			destinationRow[columnByte] = sourceRow[columnByte];
+			destinationBase[(word16)(destinationScanlineOffset + columnByte)] =
+				sourceBase[(word16)(sourceScanlineOffset + columnByte)];
 		}
 	}
 

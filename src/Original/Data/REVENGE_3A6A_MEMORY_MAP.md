@@ -91,6 +91,8 @@ DS:32D7  [V] OmniUnitTypeIdList; Puma, Black Hawk, Mad Cat, Elementals,
          FFh. SelectUnitTypeFromList suppresses Elementals for Friendly.
 DS:32DC  [V] UnitTypeListByClass; six far pointers selecting the Light,
          Medium, Heavy, Assault, Enhanced, and Omni FFh-terminated ID lists.
+DS:32F4  [V] Null far pointer for Cancel. The class menu returns before
+         looking up this slot.
 DS:32F8  [V] UnitClassMenuTextTable; seven far pointers: Light, Medium,
          Heavy, Assault, Enhanced, Omni, and Cancel.
 DS:3D0D  [P] ImprovedMissileDamageBonusTable; byte table indexed by
@@ -322,6 +324,8 @@ DS:B04F  [V] UnitCachedWeaponCounts; 25 x 23 byte cache containing the
          to live tactical units and slot 18h is the unit-status scratch slot.
          Combat-rating refresh restores DS:88BF from this table when a full
          equipment scan is skipped. The table ends exactly at DS:B28E.
+DS:B573  [V] High byte of the last impact record's terminal sprite.
+         An initial FFFFh row wraps into this byte at 2007:1531 and 158C.
 DS:B574  [P] SceneRuntimeSlotSentinel; D0h writes FFh to the selected
          byte while initializing the corresponding DS:8328 slot. Leaving
          tactical overview also resets the first nine entries to FFh before

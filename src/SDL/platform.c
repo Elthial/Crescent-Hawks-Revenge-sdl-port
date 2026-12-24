@@ -19,7 +19,7 @@ enum
 static SDL_Window *window;
 static SDL_Renderer *renderer;
 static SDL_Texture *texture;
-static byte indexedFramebuffer[VIDEO_SCREEN_WIDTH * VIDEO_SCREEN_HEIGHT];
+static byte indexedFramebuffer[VIDEO_SEGMENT_BYTES];
 static uint32_t scanoutPixels[VIDEO_SCREEN_WIDTH * VIDEO_SCREEN_HEIGHT];
 static uint32_t logicalPalette[VGA_DAC_ENTRY_COUNT];
 static byte currentVideoMode = 0x03;

@@ -896,8 +896,7 @@ int16 SelectUnitTypeFromList(const byte *unitTypeIdList)
 		++unitTypeCount;
 
 	bool isOmniUnitTypeList =
-		FAR_SEGMENT(unitTypeIdList) == 0x3A6A &&
-		FAR_OFFSET(unitTypeIdList) == OMNI_UNIT_TYPE_LIST_OFFSET;
+		unitTypeIdList == UnitClassTypeLists[UNIT_CLASS_OMNI_INDEX];
 	word16 selectableUnitTypeCount = unitTypeCount;
 	if (isOmniUnitTypeList &&
 		UnitEditorAllegiance != UNIT_ALLEGIANCE_ENEMY)

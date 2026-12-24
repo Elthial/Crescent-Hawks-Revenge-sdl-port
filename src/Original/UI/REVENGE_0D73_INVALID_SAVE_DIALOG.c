@@ -30,7 +30,7 @@ void ShowInvalidSaveVersionDialog(void)
 			ActiveTextWindowHeightTiles;
 		backingSize = ShiftLeft32_DXAX(
 			LOW_WORD(backingSize),
-			VideoAdapterType == VIDEO_ADAPTER_VGA ? 0x06 : 0x05,
+			0x06, /* All host backings use indexed pixels. */
 			HIGH_WORD(backingSize));
 		backingBuffer = AllocateParagraphAlignedMemory(backingSize);
 		InvalidSaveDialogBacking = backingBuffer;

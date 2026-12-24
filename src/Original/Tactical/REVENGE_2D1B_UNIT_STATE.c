@@ -154,10 +154,10 @@ void CalculateUnitDurabilityTotals(RevengeUnitRecord *unitRecord)
 		{
 			CurrentUnitDurabilityTotal = (word16)(
 				CurrentUnitDurabilityTotal
-				+ unitRecord->currentArmor[locationIndex]);
+				+ (int8)unitRecord->currentArmor[locationIndex]);
 			MaximumUnitDurabilityTotal = (word16)(
 				MaximumUnitDurabilityTotal
-				+ unitRecord->maximumArmor[locationIndex]);
+				+ (int8)unitRecord->maximumArmor[locationIndex]);
 		}
 	}
 	else
@@ -166,10 +166,10 @@ void CalculateUnitDurabilityTotals(RevengeUnitRecord *unitRecord)
 		{
 			CurrentUnitDurabilityTotal = (word16)(
 				CurrentUnitDurabilityTotal
-				+ unitRecord->currentInternal[locationIndex]);
+				+ (int8)unitRecord->currentDurability[locationIndex]);
 			MaximumUnitDurabilityTotal = (word16)(
 				MaximumUnitDurabilityTotal
-				+ unitRecord->maximumInternal[locationIndex]);
+				+ (int8)unitRecord->maximumDurability[locationIndex]);
 		}
 	}
 }

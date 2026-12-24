@@ -855,6 +855,16 @@ void DrawActiveTextWindowBorder(word16 color)
 
 /* 2007:1CBD is reconstructed in Tactical/REVENGE_2007_DISPLAY.c. */
 
+/* 2007:1531 and 2007:158C. On the first draw DS:B574 + FFFFh wraps
+ * to B573h, the high byte of the last impact record's terminal sprite. */
+static void InvalidatePreviousStatusRow(word16 previousRow)
+{
+	if (previousRow == 0xFFFF)
+		TacticalImpactQueue[TACTICAL_IMPACT_RECORD_COUNT - 1].terminalSpriteId |= 0xFF00;
+	else if (previousRow < sizeof(TacticalStatusRowInvalidation))
+		TacticalStatusRowInvalidation[previousRow] = 0xFF;
+}
+
 // 2007:14DF: update the outline around one primary unit-status row only when
 // its row or blink color changed.
 void UpdatePrimaryUnitStatusRowHighlight(word16 rowIndex)
@@ -873,8 +883,7 @@ void UpdatePrimaryUnitStatusRowHighlight(word16 rowIndex)
 		topY += 0x08;
 	DrawTacticalCellOutline(0x00, topY, color);
 	if (previousRow != rowIndex)
-		TacticalStatusRowInvalidation[previousRow * 0x02] = 0xFF;
-		TacticalStatusRowInvalidation[previousRow * 0x02 + 0x01] = 0xFF;
+		InvalidatePreviousStatusRow(previousRow);
 	PrimaryStatusRow = rowIndex;
 	CachedPrimaryStatusHighlightColor = color;
 }
@@ -895,8 +904,7 @@ void UpdateSecondaryUnitStatusRowHighlight(word16 rowIndex)
 		return;
 	DrawTacticalCellOutline(0x00, topY, color);
 	if (previousRow != rowIndex)
-		TacticalStatusRowInvalidation[previousRow * 0x02] = 0xFF;
-		TacticalStatusRowInvalidation[previousRow * 0x02 + 0x01] = 0xFF;
+		InvalidatePreviousStatusRow(previousRow);
 	SecondaryStatusRow = rowIndex;
 	CachedSecondaryStatusHighlightColor = color;
 }

@@ -150,13 +150,22 @@ if(BUILD_TESTING)
 	add_test(NAME battletech.original_combat_flow
 		COMMAND test_battletech_combat_flow)
 
-	foreach(test_name IN ITEMS scene_jumps map_sight pilot_roster effect_timing campaign_resume)
+	foreach(test_name IN ITEMS dos_parity scene_jumps map_sight pilot_roster effect_timing campaign_resume)
 		add_executable(test_${test_name} tests/test_${test_name}.c tests/fake_backend.c)
 		target_include_directories(test_${test_name} PRIVATE src/Original src/SDL tests)
 		target_link_libraries(test_${test_name} PRIVATE chr_original_runtime)
 		chr_strict(test_${test_name})
 		add_test(NAME tactical.${test_name} COMMAND test_${test_name})
 	endforeach()
+
+	# Substitute the interactive menu boundary for the DOS parity test.
+	target_sources(test_dos_parity PRIVATE src/Original/Units/REVENGE_2507_TRAINING.c)
+	target_compile_definitions(test_dos_parity PRIVATE
+		OpenModalTextWindow=TestOpenModalTextWindow
+		RestoreModalTextWindow=TestRestoreModalTextWindow
+		DrawCenteredClippedText=TestDrawCenteredClippedText
+		FlushPendingInput=TestFlushPendingInput
+		RunSingleUiRegionSelection=TestRunSingleUiRegionSelection)
 
 	add_executable(test_scene_e_timing tests/test_scene_e_timing.c tests/fake_backend.c)
 	target_include_directories(test_scene_e_timing PRIVATE src/Original src/SDL tests)

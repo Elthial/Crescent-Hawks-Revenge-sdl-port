@@ -220,6 +220,11 @@ void SDLBackend_InitializeDOSMemoryArena(void)
 #define REGISTER_DATA_OBJECT(object, offset) \
 	HostFarPointer_RegisterAt(&(object), sizeof(object), \
 		0x3A6A0000UL + (offset))
+	REGISTER_DATA_OBJECT(TacticalSelectedUnitIndex, 0x03DC);
+	REGISTER_DATA_OBJECT(PrimaryStatusRow, 0x2F3A);
+	REGISTER_DATA_OBJECT(SecondaryStatusRow, 0x2F3C);
+	REGISTER_DATA_OBJECT(CampaignClockState, 0x8337);
+	REGISTER_DATA_OBJECT(SavedCampaignClockState, 0x855F);
 	REGISTER_DATA_OBJECT(TrainingScenarioCompletionFlags, 0x00A0);
 	REGISTER_DATA_OBJECT(ScreenPaletteResourceByScreen, 0x1703);
 	REGISTER_DATA_OBJECT(SaveDirectory, 0x18CE);
@@ -320,6 +325,9 @@ void SDLBackend_InitializeDOSMemoryArena(void)
 #define HYDRATE_DATA_OBJECT(object, offset) \
 	memcpy(&(object), &originalDataSegment[(offset)], sizeof(object))
 	HYDRATE_DATA_OBJECT(TrainingScenarioCompletionFlags, 0x00A0);
+	HYDRATE_DATA_OBJECT(TacticalSelectedUnitIndex, 0x03DC);
+	HYDRATE_DATA_OBJECT(PrimaryStatusRow, 0x2F3A);
+	HYDRATE_DATA_OBJECT(SecondaryStatusRow, 0x2F3C);
 	HYDRATE_DATA_OBJECT(ScreenPaletteResourceByScreen, 0x1703);
 	HYDRATE_DATA_OBJECT(SaveDirectory, 0x18CE);
 	HYDRATE_DATA_OBJECT(SaveCampaignSnapshot, 0x1956);

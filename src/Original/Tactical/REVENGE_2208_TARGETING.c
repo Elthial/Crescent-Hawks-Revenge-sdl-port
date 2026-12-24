@@ -953,6 +953,9 @@ void DrawLanceFormationMarker(
 	int16 memberY;
 
 	formationIndex = (word16) formationCode & 0x7F;
+	/* Host boundary: only ten marker origins exist in the DOS tables. */
+	if (formationIndex >= 0x0A)
+		return;
 	originX = (int16) (((ActiveTextWindowLeftTile +
 		tileColumnOffset) << 0x03) + FormationMarkerOriginX[formationIndex]);
 	originY = (int16) (((ActiveTextWindowTopTile +
@@ -965,10 +968,9 @@ void DrawLanceFormationMarker(
 	{
 		tableOffset = formationIndex * 0x06 + memberIndex;
 		memberX = (int16) (originX +
-			(FormationOffsetTable[tableOffset] << 0x02));
+			(FormationOffsetTable[tableOffset] * 0x04));
 		memberY = (int16) (originY +
-			(FormationOffsetTable[tableOffset + 0x03]
-				<< 0x01));
+			(FormationOffsetTable[tableOffset + 0x03] * 0x02));
 		DrawClippedPixel(memberX, memberY, 0x0F);
 		DrawClippedPixel((int16) (memberX + 0x01), memberY, 0x0F);
 	}

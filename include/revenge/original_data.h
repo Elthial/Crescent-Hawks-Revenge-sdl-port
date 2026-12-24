@@ -484,7 +484,7 @@ extern const DosAddress WeaponPriorityListPointers[
 	WEAPON_PRIORITY_PROFILE_COUNT];
 extern const byte WeaponPriorityProfileByRangeHeat[0x80];
 extern const word16 MovementTimingMaskTable[0x09];
-extern const int8 FormationOffsetTable[0xF6];
+extern const int8 FormationOffsetTable[0xF0];
 extern const byte FormationSelectionAggressive[0x0C];
 extern const byte FormationSelectionDefensive[0x0C];
 extern const byte FormationSelectionBalanced[0x0C];
@@ -524,7 +524,7 @@ extern word16 TacticalUpdateDelayTicks;
 extern word16 TacticalKeyRepeatDelayTicks;
 extern word16 TacticalUpdateDelayReloadTicks;
 extern word16 TacticalGameSpeedIndex;
-extern byte TacticalClockSubtick;
+#define TacticalClockSubtick (CampaignClockState[0x02]) /* DS:8339 */
 extern word16 TacticalBattleResult;
 extern word16 TacticalClockDivider;
 extern word16 TacticalImpactQueueCount;
