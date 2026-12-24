@@ -158,6 +158,15 @@ if(BUILD_TESTING)
 		add_test(NAME tactical.${test_name} COMMAND test_${test_name})
 	endforeach()
 
+	add_executable(test_scene_e_timing tests/test_scene_e_timing.c tests/fake_backend.c)
+	target_include_directories(test_scene_e_timing PRIVATE src/Original src/SDL tests)
+	target_link_libraries(test_scene_e_timing PRIVATE chr_original_runtime)
+	chr_strict(test_scene_e_timing)
+	# Each process starts with the original random generator's initial state.
+	foreach(schedule IN ITEMS sdl dos_max dos_100000)
+		add_test(NAME tactical.scene_e_${schedule} COMMAND test_scene_e_timing ${schedule})
+	endforeach()
+
 	add_executable(test_game_clock
 		tests/test_game_clock.c
 		tests/fake_backend.c)

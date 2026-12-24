@@ -141,6 +141,12 @@ void RedrawTacticalStatusPanel(void);
 
 // Assembly-verified tactical icon resource helpers.
 void RebuildTacticalViewport(void);
+/* 1A1F:0613. Keep idle effects independent of presentation rate.
+ * The advancing frame always gets its own pass, even at zero delay. */
+static inline word16 TacticalIdleEffectBudget(word16 delayTicks)
+{
+	return (word16)(delayTicks * 16);
+}
 word16 AdvancePendingTacticalEffect(word16 *remaining, word16 drawProjectile);
 void AdvanceTacticalProjectiles(void);
 void UpdateTacticalFrame(word16 inputAction, word16 advanceUnits);

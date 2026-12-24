@@ -311,12 +311,6 @@ void LoadTacticalMap(word16 mapNumber)
 	CloseTrackedFile(mapFileHandle);
 }
 
-/* The DOS loop runs effects on each pass between movement updates.
- * At the fastest setting (two BIOS ticks) DOSBox-X normally made 32-40
- * passes. Use a fixed 16 per tick, independent of host presentation rate.
- * Zero delay retains the single advancing frame, with no idle passes. */
-enum { EFFECT_STEPS_PER_TIMER_TICK = 16 };
-
 /* 1A1F:085C-08DC. Preserve the separate completion request and result.
  * Treating an enemy defeat as a completion request would turn a victory
  * into result 3 in the common battle exit path. */
@@ -369,7 +363,7 @@ void RunTacticalInteractionLoop(void)
 	previousInput = 0x0000;
 	completionRequested = 0x0000;
 	TacticalUpdateDelayTicks = TacticalUpdateDelayReloadTicks;
-	remainingEffects = TacticalUpdateDelayTicks * EFFECT_STEPS_PER_TIMER_TICK;
+	remainingEffects = TacticalIdleEffectBudget(TacticalUpdateDelayTicks);
 
 	while (completionRequested == 0x0000 &&
 		TacticalBattleResult == 0x0000)
@@ -499,7 +493,7 @@ void RunTacticalInteractionLoop(void)
 		if (savedFrameCountdown == 0x0000)
 		{
 			TacticalUpdateDelayTicks = TacticalUpdateDelayReloadTicks;
-			remainingEffects = TacticalUpdateDelayTicks * EFFECT_STEPS_PER_TIMER_TICK;
+			remainingEffects = TacticalIdleEffectBudget(TacticalUpdateDelayTicks);
 		}
 		if (completionRequested == FALSE)
 			CheckTacticalBattleResult(&completionRequested, &enemyForceDefeated);
