@@ -2,6 +2,7 @@
 // Procedures preserved from REVENGE_1A1F_SCENARIO.c.
 
 #include "REVENGE_1A1F_INTERNAL.h"
+#include "revenge/platform_backend.h"
 #include "revenge/debug.h"
 
 // 1A1F:0000: void RunTacticalBattle(word16 scenarioCode)
@@ -644,8 +645,8 @@ void RunTacticalInteractionLoop(void)
 	{
 		CampaignFlags |= 0x0004;
 	}
-	while (DigitalSoundBusy != 0x00)
-		;
+	while (REVENGE_SOUND_EFFECT_BUSY)
+		SDLBackend_ServiceTimers();
 }
 
 // 1A1F:10CD: void LoadUnitTemplateRecord(short unitType)

@@ -20,6 +20,18 @@ int main(void)
 {
 	RevengeUnitRecord *target = &PersistentUnitRoster[15];
 	word16 remaining = 32;
+
+	/* The PC-speaker timer can be active with the digital driver idle. */
+	assert(!REVENGE_SOUND_EFFECT_BUSY);
+	Seg426B.SpeakerEffectServiceActive = 1;
+	assert(REVENGE_SOUND_EFFECT_BUSY);
+	assert(DigitalSoundBusy == 0);
+	DigitalSoundBusy = 1;
+	Seg426B.SpeakerEffectServiceActive = 0;
+	assert(REVENGE_SOUND_EFFECT_BUSY);
+	DigitalSoundBusy = 0;
+	assert(!REVENGE_SOUND_EFFECT_BUSY);
+
 	PersistentUnitRoster[0].deploymentState = target->deploymentState = 1;
 	target->walkMovement = 4;
 	memset(target->currentArmor, 20, sizeof(target->currentArmor));

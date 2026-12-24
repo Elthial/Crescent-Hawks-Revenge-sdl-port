@@ -104,8 +104,10 @@ static uint16 ReadSmokeInput(void)
 
 void SDLBackend_ServiceTimers(void)
 {
+    /* 30B2:02D9 selects PIT divisor 1000h or every fourth 0400h IRQ.
+     * Both paths deliver sixteen speaker ticks per BIOS tick. */
     const uint64_t speakerEffectPeriod =
-        UINT64_C(60000000000) / 0x4440;
+        UINT64_C(1000000000) * 0x1000 / PIT_INPUT_FREQUENCY_HZ;
     const uint64_t midiServicePeriod =
         UINT64_C(60000000000) / 0x1110;
     const uint64_t gameClockPeriod =
@@ -139,7 +141,7 @@ void SDLBackend_ServiceTimers(void)
     }
     while (nextSpeakerEffectTick <= now)
     {
-        DecodePCSpeakerEffectTick();
+        SDLBackend_ServiceSpeakerEffectTick();
         nextSpeakerEffectTick += speakerEffectPeriod;
     }
     while (nextMIDIServiceTick <= now)

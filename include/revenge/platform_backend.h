@@ -91,6 +91,8 @@ void SDLBackend_SetMousePosition(int16 logicalX, int16 logicalY);
 
 int SDLBackend_OpenAudio(void);
 void SDLBackend_CloseAudio(void);
+void SDLBackend_ServiceSpeakerEffectTick(void);
+void SDLBackend_MixAudio(int16 *samples, int sampleCount);
 byte SDLBackend_EnablePCSpeaker(void);
 void SDLBackend_SilencePCSpeaker(void);
 void SDLBackend_WritePCSpeakerPITDivisor(uint16 divisor);

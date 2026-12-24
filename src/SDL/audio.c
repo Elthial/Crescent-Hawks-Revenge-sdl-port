@@ -13,6 +13,7 @@ enum
     AudioQueueCapacity = 0x20000,
     AudioChunkSampleCount = 0x0200,
     SpeakerAmplitude = 0x2000,
+    SpeakerQueueCapacity = 0x2000,
 	MIDIEnvelopeMaximum = 0xFFFF,
 	MIDIEnvelopeAttackStep = 0x0100,
 	MIDIEnvelopeReleaseStep = 0x0040
@@ -47,6 +48,12 @@ static uint16 digitalSampleRate = 0x1F40;
 static uint32 digitalOutputPhase;
 static uint64_t speakerPhase;
 static byte speakerEnabled;
+static int16_t speakerQueue[SpeakerQueueCapacity];
+static size_t speakerRead;
+static size_t speakerCount;
+static uint32 speakerRemainder;
+static bool effectActive;
+static bool effectPrimed;
 static byte speakerControlState;
 static word16 timedDelayScale;
 static word16 timedByteCount;
@@ -235,6 +242,84 @@ static int16_t NextToneSample(void)
     return sample;
 }
 
+/* A device buffer can span several IRQs. Preserve each decoded interval,
+ * including rests, before another PIT write replaces the current divisor.
+ * SDL mutexes are recursive, so the decoder can use the normal port calls. */
+void SDLBackend_ServiceSpeakerEffectTick(void)
+{
+    if (!Seg426B.SpeakerEffectServiceActive)
+    {
+        DecodePCSpeakerEffectTick();
+        return;
+    }
+
+    if (audioMutex != NULL)
+        SDL_LockMutex(audioMutex);
+    DecodePCSpeakerEffectTick();
+    effectActive = Seg426B.SpeakerEffectServiceActive != 0;
+    if (effectActive)
+    {
+        /* Carry the fractional sample across the 4096-clock intervals. */
+        speakerRemainder += AudioSampleRate * 0x1000;
+        while (speakerRemainder >= PIT_INPUT_FREQUENCY_HZ)
+        {
+            speakerRemainder -= PIT_INPUT_FREQUENCY_HZ;
+            if (speakerCount == SpeakerQueueCapacity)
+            {
+                /* Bound latency after a stalled audio device. */
+                speakerRead = (speakerRead + 1) % SpeakerQueueCapacity;
+                --speakerCount;
+            }
+            speakerQueue[(speakerRead + speakerCount) % SpeakerQueueCapacity] =
+                NextToneSample();
+            ++speakerCount;
+        }
+    }
+    if (audioMutex != NULL)
+        SDL_UnlockMutex(audioMutex);
+}
+
+static int16_t NextSpeakerSample(void)
+{
+    if (speakerCount == 0)
+    {
+        effectPrimed = false;
+        return effectActive ? 0 : NextToneSample();
+    }
+    /* Allow one device request to accumulate. Always drain a finished
+     * effect, even if it is shorter than the initial buffer. */
+    if (!effectPrimed && effectActive && speakerCount < 2 * AudioChunkSampleCount)
+        return 0;
+    effectPrimed = true;
+    int16_t sample = speakerQueue[speakerRead];
+    speakerRead = (speakerRead + 1) % SpeakerQueueCapacity;
+    --speakerCount;
+    return sample;
+}
+
+void SDLBackend_MixAudio(int16 *samples, int sampleCount)
+{
+    if (audioMutex != NULL)
+        SDL_LockMutex(audioMutex);
+    for (int sample = 0; sample < sampleCount; ++sample)
+    {
+        int32_t mixedSample = (int32_t)NextSpeakerSample() + NextMIDISample();
+        if (digitalQueueCount != 0)
+        {
+            mixedSample += digitalQueue[digitalQueueRead];
+            digitalQueueRead = (digitalQueueRead + 1) % AudioQueueCapacity;
+            --digitalQueueCount;
+        }
+        if (mixedSample > INT16_MAX)
+            mixedSample = INT16_MAX;
+        else if (mixedSample < INT16_MIN)
+            mixedSample = INT16_MIN;
+        samples[sample] = (int16_t)mixedSample;
+    }
+    if (audioMutex != NULL)
+        SDL_UnlockMutex(audioMutex);
+}
+
 static void SDLCALL FeedAudio(
     void *userData,
     SDL_AudioStream *stream,
@@ -248,35 +333,13 @@ static void SDLCALL FeedAudio(
     while (additionalAmount > 0x00)
     {
         int sampleCount;
-        int sample;
 
         sampleCount = additionalAmount / (int)sizeof(samples[0x00]);
         if (sampleCount > AudioChunkSampleCount)
             sampleCount = AudioChunkSampleCount;
         if (sampleCount == 0x00)
             break;
-        SDL_LockMutex(audioMutex);
-        for (sample = 0x00; sample < sampleCount; ++sample)
-        {
-            {
-				int32_t mixedSample;
-
-				mixedSample = (int32_t)NextToneSample() + NextMIDISample();
-				if (digitalQueueCount != 0x0000)
-				{
-					mixedSample += digitalQueue[digitalQueueRead];
-					digitalQueueRead = (digitalQueueRead + 0x0001)
-						% AudioQueueCapacity;
-					--digitalQueueCount;
-				}
-				if (mixedSample > INT16_MAX)
-					mixedSample = INT16_MAX;
-				else if (mixedSample < INT16_MIN)
-					mixedSample = INT16_MIN;
-				samples[sample] = (int16_t)mixedSample;
-			}
-        }
-        SDL_UnlockMutex(audioMutex);
+        SDLBackend_MixAudio(samples, sampleCount);
         if (!SDL_PutAudioStreamData(
             stream, samples, sampleCount * (int)sizeof(samples[0x00])))
             break;
@@ -318,6 +381,12 @@ void SDLBackend_CloseAudio(void)
     digitalQueueRead = 0x0000;
     digitalQueueCount = 0x0000;
     digitalOutputPhase = 0x00000000UL;
+    speakerRead = 0;
+    speakerCount = 0;
+    speakerRemainder = 0;
+    speakerPhase = 0;
+    effectActive = false;
+    effectPrimed = false;
     speakerControlState = 0x00;
     speakerEnabled = FALSE;
     memset(midiVoices, 0x00, sizeof(midiVoices));

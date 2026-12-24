@@ -678,6 +678,15 @@ if(CHR_BUILD_SDL)
         add_test(NAME platform.sdl_dos_error_state
             COMMAND test_sdl_dos_errors)
 
+        add_executable(test_sdl_speaker tests/test_sdl_speaker.c)
+        target_link_libraries(test_sdl_speaker PRIVATE
+            chr_original_runtime
+            chr_sdl_backend)
+        chr_strict(test_sdl_speaker)
+        file(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/speaker-fixture")
+        add_test(NAME audio.sdl_speaker COMMAND test_sdl_speaker
+            WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/speaker-fixture")
+
         add_executable(test_sdl_dos_io tests/test_sdl_dos_io.c)
         target_link_libraries(test_sdl_dos_io PRIVATE
             chr_original_runtime

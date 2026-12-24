@@ -187,6 +187,12 @@ void SDLBackend_InitializeDOSMemoryArena(void)
 	 * same bytes. Named globals are registered first as overlays where the C17
 	 * transcription exposes an independently typed object. */
 	LoadOriginalDataSegment();
+	/* 30B2:014C reads 96 PIT divisors at 426B:0020 (DS:8030).
+	 * Only copy the lookup table, leaving the live IRQ state alone. */
+	for (word16 note = 0; note <= SPEAKER_EFFECT_NOTE_MAX; ++note)
+		Seg426B.MusicFrequencyDivisorTable[note] =
+			ReadLittleEndianWord(&originalDataSegment[0x8030 + 2 * note]);
+
 	HostFarPointer_RegisterAt(&PresentationDismissTimeout,
 		sizeof(PresentationDismissTimeout), 0x3A6A240FUL);
 	HostFarPointer_RegisterAt(&SceneTransitionAbortFlag,

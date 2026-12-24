@@ -215,7 +215,7 @@ void ShutdownGame(void)
 	{
 		do
 			SDLBackend_ServiceTimers();
-		while (DigitalSoundBusy != FALSE);
+		while (REVENGE_SOUND_EFFECT_BUSY);
 		StopLoadedMusicTrack();
 		WaitVerticalRetraces(0x3C);
 		RestoreSystemTimer();

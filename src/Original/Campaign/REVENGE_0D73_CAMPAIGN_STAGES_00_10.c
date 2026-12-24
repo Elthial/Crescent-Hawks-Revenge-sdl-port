@@ -33,13 +33,13 @@ int16 RunCampaignStage00(void)
 	if (SceneTransitionAbortFlag == FALSE)
 	{
 		DispatchWeaponEffect(0x0009);
-		while (DigitalSoundBusy != FALSE)
+		while (REVENGE_SOUND_EFFECT_BUSY)
 			SDLBackend_ServiceTimers();
 		DispatchWeaponEffect(0x0002);
-		while (DigitalSoundBusy != FALSE)
+		while (REVENGE_SOUND_EFFECT_BUSY)
 			SDLBackend_ServiceTimers();
 		DispatchWeaponEffect(0x000F);
-		while (DigitalSoundBusy != FALSE)
+		while (REVENGE_SOUND_EFFECT_BUSY)
 			SDLBackend_ServiceTimers();
 	}
 
@@ -51,13 +51,13 @@ int16 RunCampaignStage00(void)
 	if (SceneTransitionAbortFlag == FALSE)
 	{
 		DispatchWeaponEffect(0x0009);
-		while (DigitalSoundBusy != FALSE)
+		while (REVENGE_SOUND_EFFECT_BUSY)
 			SDLBackend_ServiceTimers();
 		DispatchWeaponEffect(0x000A);
-		while (DigitalSoundBusy != FALSE)
+		while (REVENGE_SOUND_EFFECT_BUSY)
 			SDLBackend_ServiceTimers();
 		DispatchWeaponEffect(0x0004);
-		while (DigitalSoundBusy != FALSE)
+		while (REVENGE_SOUND_EFFECT_BUSY)
 			SDLBackend_ServiceTimers();
 		WaitForDismissInputOrTimeout(savedDismissTimeout);
 	}

@@ -3,6 +3,7 @@
 
 #include "revenge/types.h"
 #include "revenge/original/io_data.h"
+#include "revenge/original/audio_data.h"
 #include "revenge/original/campaign_data.h"
 #include "revenge/original/input_data.h"
 #include "revenge/original/resource_data.h"
@@ -90,6 +91,10 @@ extern word16 NumericKeypadNavigationEnabled;
 extern word16 StartupInputMode;
 extern word16 SoundEffectsEnabled;
 extern word16 DigitalSoundBusy;
+/* DS:8015 and 426B:0005 overlap in DOS. Only the original wait sites
+ * need both flags. The host dispatches the two timer paths separately. */
+#define REVENGE_SOUND_EFFECT_BUSY \
+	(DigitalSoundBusy != 0 || Seg426B.SpeakerEffectServiceActive != 0)
 extern word16 DigitalPlaybackRateHz;
 extern word16 AppliedMusicEnabled;
 extern word16 SoundDriverNumericParameter;
