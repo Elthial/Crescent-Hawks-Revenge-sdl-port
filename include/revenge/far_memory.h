@@ -11,6 +11,10 @@
 uint32 HostFarPointer_Register(void *hostPointer, uint32 byteCount);
 uint32 HostFarPointer_RegisterAt(
 	void *hostPointer, uint32 byteCount, uint32 farAddress);
+/* Pointer resolution uses the canonical host image. Raw byte reads may
+ * observe the same image relocated by DOS at a different load address. */
+uint32 HostFarPointer_RegisterImageAt(
+	void *hostPointer, const byte *image, uint32 byteCount, uint32 farAddress);
 uint32 HostFarPointer_Encode(const void *hostPointer);
 uint32 HostFarPointer_ToLinear(const void *hostPointer);
 void *HostFarPointer_Resolve(uint32 farAddress);

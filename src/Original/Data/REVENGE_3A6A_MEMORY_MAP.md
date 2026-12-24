@@ -108,6 +108,8 @@ DS:1038  [V] HitLocationTables; five 18h-byte tables. Each contains 11
          returns internal location 03h for infantry.
 DS:3CF6  [V] Four action mask words indexed by signed pilot experience.
          At 41h the address falls in the unit names at DS:3D78, a relocated segment word.
+         Raw image reads follow the DOS load segment (default 0822h gives
+         3A8Ch). Typed pointer resolution retains canonical DS 3A6Ah.
 DS:3CFE  [V] HitLocationTableByFacing; 16 word selectors with values
          0..3, indexed by target facing plus relative attack direction.
 DS:3D2E  [V] UnitNameTable; 89 far pointers matching the 89 0x96-byte
@@ -258,6 +260,7 @@ DS:8927  [V] NarrationMessageCategory; values 00h-0Ah select one of
 DS:8929  [V] UnitWeaponRecoveryCounters; 24 records x 23 bytes. Firing
          adds WeaponDefinition.recoveryDelayTicks; combat-rating refresh
          reduces the counter by the number of installed weapons of that type.
+         2D1B:00CA-00F1 clears results with bit 7 set after byte truncation.
 DS:8B68  [P] UnitTacticalOrderMode; one byte per unit assigned by SCENE FCh and copied from lance leaders. Proposed modes: 00h scripted route/no autonomous target search, 01h hold position while attacking, 02h seek-and-destroy with autonomous target selection and pursuit.
 DS:8B81  [P] PersistentUnitRoster; 24 contiguous 0x96-byte unit records.
 DS:9993  [V] UnitTerrainType; current terrain ID beneath each unit,

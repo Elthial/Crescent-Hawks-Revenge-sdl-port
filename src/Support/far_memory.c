@@ -14,6 +14,7 @@ enum
 typedef struct HostFarPointerEntry
 {
 	byte *hostBase;
+	const byte *byteView;
 	uint32 byteCount;
 	uint32 farLinearBase;
 } HostFarPointerEntry;
@@ -101,10 +102,17 @@ uint32 HostFarPointer_RegisterAt(
 	uint32 byteCount,
 	uint32 farAddress)
 {
+	return HostFarPointer_RegisterImageAt(
+		hostPointer, (const byte *)hostPointer, byteCount, farAddress);
+}
+
+uint32 HostFarPointer_RegisterImageAt(
+	void *hostPointer, const byte *image, uint32 byteCount, uint32 farAddress)
+{
 	HostFarPointerEntry *entry;
 	uint32 displacement;
 
-	if (hostPointer == NULL)
+	if (hostPointer == NULL || image == NULL)
 		return 0x00000000UL;
 	entry = FindHostEntry(hostPointer, &displacement);
 	if (entry == NULL)
@@ -113,6 +121,7 @@ uint32 HostFarPointer_RegisterAt(
 		return 0x00000000UL;
 
 	entry->hostBase = (byte *) hostPointer;
+	entry->byteView = image;
 	entry->byteCount = byteCount == 0x00 ? 0x01 : byteCount;
 	entry->farLinearBase = FarAddressToLinear(farAddress);
 	return LinearToFarAddress(entry->farLinearBase);
@@ -173,7 +182,7 @@ const byte *HostFarPointer_MappedBytes(uint32 farAddress, uint32 byteCount)
 		FarAddressToLinear(farAddress), &displacement);
 	if (entry == NULL || byteCount > entry->byteCount - displacement)
 		return NULL;
-	return entry->hostBase + displacement;
+	return entry->byteView + displacement;
 }
 
 void *HostFarPointer_Resolve(uint32 farAddress)
@@ -221,6 +230,7 @@ void HostFarPointer_Unregister(const void *hostPointer)
 	if (entry == NULL || displacement != 0x00)
 		return;
 	entry->hostBase = NULL;
+	entry->byteView = NULL;
 	entry->byteCount = 0x00;
 	entry->farLinearBase = 0x00;
 }
@@ -232,6 +242,7 @@ void HostFarPointer_Reset(void)
 	for (index = 0x00; index < HOST_FAR_POINTER_SLOT_COUNT; ++index)
 	{
 		hostFarPointers[index].hostBase = NULL;
+		hostFarPointers[index].byteView = NULL;
 		hostFarPointers[index].byteCount = 0x00;
 		hostFarPointers[index].farLinearBase = 0x00;
 	}

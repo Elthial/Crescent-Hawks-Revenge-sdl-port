@@ -20,7 +20,7 @@ void RecalculateUnitCombatRatings(
 	word16 *weaponCounts;
 	RevengeTacticalCombatRatings *ratings;
 	int16 ammunitionFamily;
-	int16 updatedRecovery;
+	byte updatedRecovery;
 	word16 ammunitionAvailable;
 	word16 recoveryIndex;
 	word16 weaponIndex;
@@ -71,11 +71,13 @@ void RecalculateUnitCombatRatings(
 		{
 			recoveryIndex =
 				unitSlot * WEAPON_DEFINITION_COUNT + weaponIndex;
-			updatedRecovery = weaponRecovery[recoveryIndex]
-				- weaponCounts[weaponIndex];
-			if (updatedRecovery < 0x00)
+			/* 2D1B:00CA-00F1 subtracts in memory, then tests the
+			 * sign of the resulting byte, including 80h through FFh. */
+			updatedRecovery = (byte)(weaponRecovery[recoveryIndex]
+				- weaponCounts[weaponIndex]);
+			if ((updatedRecovery & 0x80) != 0)
 				updatedRecovery = 0x00;
-			weaponRecovery[recoveryIndex] = (byte)updatedRecovery;
+			weaponRecovery[recoveryIndex] = updatedRecovery;
 			weaponReady = weaponRecovery[recoveryIndex] == 0x00;
 		}
 

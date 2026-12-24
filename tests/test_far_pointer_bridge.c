@@ -80,6 +80,28 @@ static void TestExplicitOriginalAddress(void)
 		"host interior pointers encode to the normalized original range");
 }
 
+static void TestRelocatedImage(void)
+{
+	byte canonical[] = { 0, 0x6A, 0x3A };
+	const byte loaded[] = { 0, 0x8C, 0x3A };
+	uint32 address = 0x3A6A3D77UL;
+
+	HostFarPointer_Reset();
+	HostFarPointer_RegisterImageAt(canonical, loaded, sizeof(loaded), address);
+	Check(HostFarPointer_Resolve(address + 1) == canonical + 1,
+		"pointer resolution retains the canonical segment");
+	Check(HostFarPointer_MappedBytes(address + 1, 2) == loaded + 1,
+		"raw word reads see the DOS relocation");
+	Check(!HostFarPointer_MappedBytes(address + 2, 2),
+		"reads cannot extend past the relocated image");
+	HostFarPointer_Unregister(canonical);
+	Check(!HostFarPointer_MappedBytes(address, 1), "unregister discards both views");
+	HostFarPointer_RegisterAt(canonical, sizeof(canonical), address);
+	Check(HostFarPointer_MappedBytes(address, 1) == canonical,
+		"registration of ordinary memory uses its own bytes");
+	HostFarPointer_Reset();
+}
+
 static void TestIndependentBlocks(void)
 {
 	byte first[0x10];
@@ -118,6 +140,7 @@ int main(void)
 	TestNullAndLiteralAddresses();
 	TestRegisteredHostBlock();
 	TestExplicitOriginalAddress();
+	TestRelocatedImage();
 	TestIndependentBlocks();
 	TestSplitWordStorage();
 	return failures == 0 ? EXIT_SUCCESS : EXIT_FAILURE;

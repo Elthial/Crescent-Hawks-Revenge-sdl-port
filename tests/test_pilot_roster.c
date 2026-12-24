@@ -88,6 +88,19 @@ static void CheckExperienceMasks(void)
 	HostFarPointer_Reset();
 }
 
+static void CheckSignedRecovery(void)
+{
+	static const byte before[] = { 129, 130, 1, 2, 3 };
+	static const byte after[] = { 127, 0, 0, 0, 1 };
+	UnitCachedWeaponCounts[15] = 2;
+	for (unsigned i = 0; i < sizeof(before); ++i)
+	{
+		UnitWeaponRecoveryCounters[15] = before[i];
+		RecalculateUnitCombatRatings(&PersistentUnitRoster[0], 0, FALSE, TRUE);
+		assert(UnitWeaponRecoveryCounters[15] == after[i]);
+	}
+}
+
 int main(void)
 {
 	unsigned experience[4] = {0};
@@ -123,5 +136,6 @@ int main(void)
 	CheckPilotPool();
 	CheckExperienceMasks();
 	CheckHeatLimits();
+	CheckSignedRecovery();
 	return 0;
 }

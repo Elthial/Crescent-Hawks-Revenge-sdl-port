@@ -32,6 +32,7 @@ static uint32 dosMemoryBlockBytes;
 static uint32 dosMemoryBlockCapacity;
 static word16 dosMemoryBlockSegment;
 static byte originalDataSegment[0x10000];
+static byte relocatedDataSegment[sizeof(originalDataSegment)];
 
 void ServiceDigitalPlaybackInterrupt(void);
 void PITCalibrationIRQ0Handler(void);
@@ -111,6 +112,25 @@ static void LoadOriginalModuleImage(byte *programBlock, uint32 blockBytes)
 	fclose(executable);
 }
 
+/* DOSBox-X with the default shell environment loads REVENGE.EXE at
+ * 0822h. Keep typed references at the reconstruction's canonical 0800h.
+ * A word used as data (e.g. 2D1B:096D) must retain its actual MZ fixup. */
+static word16 OriginalLoadSegment(void)
+{
+	const char *value = getenv("REVENGE_DOS_LOAD_SEGMENT");
+	char *end;
+	unsigned long segment;
+
+	if (value != NULL && *value != '\0')
+	{
+		segment = strtoul(value, &end, 16);
+		/* Leave space below A000h for the image and minimum heap. */
+		if (*end == '\0' && segment >= 0x0010 && segment <= 0xA000 - 0x3E04)
+			return (word16)segment;
+	}
+	return 0x0822;
+}
+
 static void LoadOriginalDataSegment(void)
 {
 	FILE *executable;
@@ -122,7 +142,10 @@ static void LoadOriginalDataSegment(void)
 	long dataFileOffset;
 	word16 relocationIndex;
 
+	word16 loadSegment = OriginalLoadSegment();
+
 	memset(originalDataSegment, 0x00, sizeof(originalDataSegment));
+	memset(relocatedDataSegment, 0x00, sizeof(relocatedDataSegment));
 	executable = fopen("REVENGE.EXE", "rb");
 	if (executable == NULL)
 		return;
@@ -148,6 +171,7 @@ static void LoadOriginalDataSegment(void)
 		(void)fread(originalDataSegment, 0x01, initializedByteCount,
 			executable);
 	}
+	memcpy(relocatedDataSegment, originalDataSegment, sizeof(originalDataSegment));
 
 	fseek(executable, relocationTableOffset, SEEK_SET);
 	for (relocationIndex = 0x0000; relocationIndex < relocationCount;
@@ -169,6 +193,11 @@ static void LoadOriginalDataSegment(void)
 			ReadLittleEndianWord(&originalDataSegment[dataOffset]) + 0x0800);
 		originalDataSegment[dataOffset] = (byte)relocatedSegment;
 		originalDataSegment[dataOffset + 0x01] = (byte)(relocatedSegment >> 0x08);
+
+		relocatedSegment = (word16)(
+			ReadLittleEndianWord(&relocatedDataSegment[dataOffset]) + loadSegment);
+		relocatedDataSegment[dataOffset] = (byte)relocatedSegment;
+		relocatedDataSegment[dataOffset + 1] = (byte)(relocatedSegment >> 8);
 	}
 	fclose(executable);
 }
@@ -290,7 +319,7 @@ void SDLBackend_InitializeDOSMemoryArena(void)
 	REGISTER_DATA_OBJECT(FixedUnitTypeIds, 0x3356);
 	REGISTER_DATA_OBJECT(LanceEditorLayout, 0x3470);
 #undef REGISTER_DATA_OBJECT
-	HostFarPointer_RegisterAt(originalDataSegment,
+	HostFarPointer_RegisterImageAt(originalDataSegment, relocatedDataSegment,
 		ORIGINAL_DATA_SEGMENT_MAPPED_BYTES, 0x3A6A0000UL);
 
 	/* These initialized DS words are represented as typed C globals because
