@@ -82,6 +82,72 @@ static byte midiDataExpected;
 static byte tracedMusicVoiceCount;
 static int32_t midiFilterSample;
 
+/* 3621:0A5C and 0B88 service one SN76496-style tone per interrupt.
+ * Keep the latch and free-running oscillators separate for each device. */
+typedef struct PSGTone
+{
+    uint32 phase;
+    uint32 step;
+    int16 amplitude;
+} PSGTone;
+
+typedef struct PSG
+{
+    PSGTone tone[3];
+    byte latch;
+} PSG;
+
+static PSG tandyPSG;
+static PSG ps1PSG;
+
+static void WritePSG(PSG *chip, byte value)
+{
+    /* 2 dB per step. Attenuation 15 disconnects the voice. */
+    static const int16 levels[16] = {
+        4096, 3254, 2584, 2053, 1631, 1295, 1029, 817,
+        649, 516, 410, 325, 258, 205, 163, 0
+    };
+    if (value & 0x80)
+        chip->latch = value;
+    unsigned channel = (chip->latch >> 5) & 3;
+    if (channel == 3 || !(chip->latch & 0x80))
+        return; /* The music drivers never program the noise channel. */
+
+    PSGTone *tone = &chip->tone[channel];
+    if (chip->latch & 0x10)
+        tone->amplitude = levels[value & 0x0F];
+    else if (!(value & 0x80))
+    {
+        /* Commit the paired frequency writes together. The low nibble
+         * arrives first, followed by six high bits. f = clock / (32*N). */
+        uint32 period = ((value & 0x3F) << 4) | (chip->latch & 0x0F);
+        uint32 clockHz = chip == &tandyPSG ? 3579545 : 4000000;
+        /* 375F:02F2 programs Tandy tone 0 as a PCM carrier. Its audio
+         * already comes through WriteUnsigned8Sample. Also reject the
+         * out-of-range note sentinel (period 1) above Nyquist. */
+        if ((chip == &tandyPSG && channel == 0 && period == 7)
+            || period * 16 * AudioSampleRate <= clockHz)
+            tone->step = 0;
+        else
+            tone->step = (uint32)(((uint64_t)clockHz << 32)
+                / (32 * period * AudioSampleRate));
+    }
+}
+
+static int32_t NextPSGSample(PSG *chip)
+{
+    int32_t sample = 0;
+    for (int i = 0; i < 3; ++i)
+    {
+        PSGTone *tone = &chip->tone[i];
+        if (tone->step == 0)
+            continue;
+        sample += (tone->phase & 0x80000000u) ? -tone->amplitude : tone->amplitude;
+        tone->phase += tone->step;
+    }
+    return sample;
+}
+
 static uint32 MIDIPhaseStep(byte note)
 {
     static const uint16 baseFrequencyHundredths[0x0C] =
@@ -377,16 +443,15 @@ void SDLBackend_ServiceSpeakerEffectTick(void)
         SDL_UnlockMutex(audioMutex);
 }
 
-static uint32 NextSpeakerCount(void)
+static uint32 NextSpeakerCount(size_t primeFrames)
 {
     if (speakerCount == 0)
     {
         effectPrimed = false;
         return effectActive ? 0 : CurrentSpeakerCount();
     }
-    /* Allow one device request to accumulate. Always drain a finished
-     * effect, even if it is shorter than the initial buffer. */
-    if (!effectPrimed && effectActive && speakerCount < 2 * AudioChunkSampleCount)
+    /* Always drain a finished effect, even a short one below threshold. */
+    if (!effectPrimed && effectActive && speakerCount < primeFrames)
         return 0;
     effectPrimed = true;
     uint32 count = speakerQueue[speakerRead];
@@ -395,8 +460,20 @@ static uint32 NextSpeakerCount(void)
     return count;
 }
 
-void SDLBackend_MixAudio(int16 *samples, int sampleCount)
+static int MixAudioBlock(int16 *samples, int remainingFrames)
 {
+    int sampleCount = remainingFrames < AudioChunkSampleCount
+        ? remainingFrames : AudioChunkSampleCount;
+    /* SDL can ask for several submissions at once. Before starting a
+     * speaker effect, cover the rest of this request plus a chunk for
+     * the discrete 4096-clock producer ticks and host scheduling jitter.
+     * Reconsider at each chunk so playback can start within a request. */
+    size_t primeFrames = (size_t)remainingFrames + AudioChunkSampleCount;
+    if (primeFrames < 2 * AudioChunkSampleCount)
+        primeFrames = 2 * AudioChunkSampleCount;
+    if (primeFrames > SpeakerQueueCapacity)
+        primeFrames = SpeakerQueueCapacity;
+
     if (audioMutex != NULL)
         SDL_LockMutex(audioMutex);
     for (int sample = 0; sample < sampleCount; ++sample)
@@ -405,8 +482,8 @@ void SDLBackend_MixAudio(int16 *samples, int sampleCount)
         if (speechFrames != 0)
             --speechFrames;
         else
-            mixedSample = (int32_t)RenderSpeakerSample(NextSpeakerCount())
-                + NextMIDISample();
+            mixedSample = (int32_t)RenderSpeakerSample(NextSpeakerCount(primeFrames))
+                + NextMIDISample() + NextPSGSample(&tandyPSG) + NextPSGSample(&ps1PSG);
         if (digitalQueueCount != 0)
         {
             mixedSample += digitalQueue[digitalQueueRead];
@@ -421,6 +498,17 @@ void SDLBackend_MixAudio(int16 *samples, int sampleCount)
     }
     if (audioMutex != NULL)
         SDL_UnlockMutex(audioMutex);
+    return sampleCount;
+}
+
+void SDLBackend_MixAudio(int16 *samples, int sampleCount)
+{
+    while (sampleCount > 0)
+    {
+        int count = MixAudioBlock(samples, sampleCount);
+        samples += count;
+        sampleCount -= count;
+    }
 }
 
 static void SDLCALL FeedAudio(
@@ -437,12 +525,10 @@ static void SDLCALL FeedAudio(
     {
         int sampleCount;
 
-        sampleCount = additionalAmount / (int)sizeof(samples[0x00]);
-        if (sampleCount > AudioChunkSampleCount)
-            sampleCount = AudioChunkSampleCount;
-        if (sampleCount == 0x00)
+        int remainingFrames = additionalAmount / (int)sizeof(samples[0x00]);
+        if (remainingFrames == 0)
             break;
-        SDLBackend_MixAudio(samples, sampleCount);
+        sampleCount = MixAudioBlock(samples, remainingFrames);
         if (!SDL_PutAudioStreamData(
             stream, samples, sampleCount * (int)sizeof(samples[0x00])))
             break;
@@ -495,6 +581,8 @@ void SDLBackend_CloseAudio(void)
     speakerControlState = 0x00;
     speakerEnabled = FALSE;
     memset(midiVoices, 0x00, sizeof(midiVoices));
+    memset(&tandyPSG, 0, sizeof(tandyPSG));
+    memset(&ps1PSG, 0, sizeof(ps1PSG));
 	midiFilterSample = 0x00000000L;
     midiStatus = 0x00;
     midiDataCount = 0x00;
@@ -789,10 +877,8 @@ void SDLBackend_ResetMusicVoices(void)
 
 word16 SDLBackend_ProbeLegacyAudioDevice(byte deviceId)
 {
-	/* Device 03h is the original AdLib selection. Hosted builds intercept its
-	 * semantic voice operations before they become OPL register writes. Device
-	 * 04h remains the byte-oriented MPU-401 path. */
-	return deviceId == 0x03 || deviceId == 0x04 ? TRUE : FALSE;
+	/* Tandy, IBM PS/1, hosted AdLib voices and the MPU-401 byte path. */
+	return deviceId >= 0x01 && deviceId <= 0x04 ? TRUE : FALSE;
 }
 
 byte SDLBackend_ReadLegacyAudioPort(word16 port)
@@ -803,8 +889,19 @@ byte SDLBackend_ReadLegacyAudioPort(word16 port)
 
 void SDLBackend_WriteLegacyAudioPort(word16 port, byte value)
 {
-	(void) port;
-	(void) value;
+    PSG *chip;
+    if (port == 0x00C0 || port == 0x00C1)
+        chip = &tandyPSG;
+    else if (port == 0x0205)
+        chip = &ps1PSG;
+    else
+        return;
+
+    if (audioMutex != NULL)
+        SDL_LockMutex(audioMutex);
+    WritePSG(chip, value);
+    if (audioMutex != NULL)
+        SDL_UnlockMutex(audioMutex);
 }
 
 void SDLBackend_SetDigitalOutputRate(word16 sampleRateHz)

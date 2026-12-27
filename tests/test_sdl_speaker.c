@@ -8,6 +8,7 @@
 
 #include <assert.h>
 #include <stdio.h>
+#include <string.h>
 
 /* A minimal loader fixture. No game files or audio device are required. */
 static void TestSpeakerTable(void)
@@ -89,6 +90,53 @@ static void TestBufferedEffect(void)
     SDLBackend_CloseAudio();
 }
 
+static void TestSpeakerRequest(int frames)
+{
+    /* One sustained 1 kHz event. Align a request with tick seven, when
+     * 1153 frames are queued. A fixed 1024-frame threshold starts too
+     * soon for a long request, even with perfect 48 kHz pacing. */
+    static const byte tone[] = {
+        SPEAKER_EFFECT_COMMAND_SET_DURATION_SCALE, 1,
+        SPEAKER_EFFECT_COMMAND_FREQUENCY_HZ, 0xE8, 0x03, 110,
+        SPEAKER_EFFECT_COMMAND_END
+    };
+    static int16 actual[32768], expected[32768];
+    const uint64_t tick = UINT64_C(4096) * 48000;
+    const uint64_t request = (uint64_t)frames * PIT_INPUT_FREQUENCY_HZ;
+    uint64_t time = (7 * tick) % request;
+    int mixed = 0, ticks = 0, start = 0;
+
+    StartPCSpeakerEffectStream(tone);
+    while (REVENGE_SOUND_EFFECT_BUSY)
+    {
+        while (time >= tick && REVENGE_SOUND_EFFECT_BUSY)
+        {
+            SDLBackend_ServiceSpeakerEffectTick();
+            time -= tick;
+            ++ticks;
+        }
+        assert(mixed + frames <= 32768 - 8192);
+        SDLBackend_MixAudio(actual + mixed, frames);
+        mixed += frames;
+        time += request;
+    }
+    SDLBackend_MixAudio(actual + mixed, 8192);
+    int duration = (int)((ticks - 1) * tick / PIT_INPUT_FREQUENCY_HZ);
+    while (start < mixed && !actual[start])
+        ++start;
+    assert(start < mixed && start + duration <= mixed + 8192);
+
+    /* Reproduce the initial silence to align the filter and resampler.
+     * The entire queued tone must then match the continuous PIT signal. */
+    SDLBackend_CloseAudio();
+    SDLBackend_MixAudio(expected, start);
+    SDLBackend_WritePCSpeakerPITDivisor(PIT_INPUT_FREQUENCY_HZ / 1000);
+    SDLBackend_EnablePCSpeaker();
+    SDLBackend_MixAudio(expected + start, duration);
+    assert(memcmp(actual + start, expected + start, duration * sizeof(int16)) == 0);
+    SDLBackend_CloseAudio();
+}
+
 static void TestSpeakerResponse(void)
 {
     int16 samples[128];
@@ -126,6 +174,10 @@ int main(void)
     TestSpeakerTable();
     TestSpeakerWaits();
     TestBufferedEffect();
+    TestSpeakerRequest(512);
+    TestSpeakerRequest(1024);
+    TestSpeakerRequest(1920);
+    TestSpeakerRequest(2048);
     TestSpeakerResponse();
     return 0;
 }

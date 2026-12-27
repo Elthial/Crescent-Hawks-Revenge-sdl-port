@@ -132,13 +132,12 @@ void DigitalBridge_DispatchHardwareRelease(word16 callbackOffset)
 }
 
 void DigitalBridge_InvokeSampleCompletion(
-	struct DigitalSampleDescriptor *descriptor)
+	const DigitalSampleCompletion *completion)
 {
-	if (descriptor->CompletionCallbackSegment == 0x31FB &&
-		descriptor->CompletionCallbackOffset == 0x06E9)
+	if (completion->CallbackSegment == 0x31FB &&
+		completion->CallbackOffset == 0x06E9)
 	{
 		HandleDigitalWeaponEffectCompletion(
-			descriptor->CompletionArgumentLow,
-			descriptor->CompletionArgumentHigh);
+			completion->ArgumentLow, completion->ArgumentHigh);
 	}
 }

@@ -29,7 +29,8 @@ void WriteInnovationDigitalSample(byte sample);
 void WriteCovoxDigitalSample(byte sample);
 
 DigitalPlaybackWorkingSet DigitalPlaybackBuffers;
-static const word16 DigitalMixBiasOffsets[0x04] =
+enum { DigitalMixCapacity = 0x04 }; /* 375F:0AEA-0AF1, one bias per count */
+static const word16 DigitalMixBiasOffsets[DigitalMixCapacity] =
 {
 	0x0AF2, 0x0BF2, 0x0DF2, 0x10F2
 };
@@ -646,11 +647,15 @@ void ServiceDigitalPlaybackInterrupt(void)
 // queue. The hardware receives the byte produced on the previous tick.
 void ServiceDigitalAudioTick(void)
 {
+	DigitalSampleCompletion completions[DigitalMixCapacity];
+	word16 completionCount = 0;
 	DigitalDriverQueue *queue = (DigitalDriverQueue *) HostFarPointer_Resolve(
 		DosAddress_ToValue(
 			DigitalPlaybackRuntime.ActiveDriverQueue));
 	word16 activeDescriptorCount = queue->ActiveDescriptorCount;
-	if (activeDescriptorCount == 0x0000)
+	/* The host callback stack has one slot per supported mixer input. */
+	if (activeDescriptorCount == 0x0000 ||
+		activeDescriptorCount > DigitalMixCapacity)
 	{
 		EnableHardwareInterrupts();
 		return;
@@ -702,8 +707,15 @@ void ServiceDigitalAudioTick(void)
 				}
 				else
 				{
+					/* 0A93-0AA9 stacks a far return and two argument
+					 * words. The last sample still advances at 0AC4. */
 					descriptor->PlaybackHandlerOffset = DIGITAL_SAMPLE_HANDLER_IDLE;
-					InvokeDigitalSampleCompletion(descriptor);
+					DigitalSampleCompletion *completion =
+						&completions[completionCount++];
+					completion->ArgumentHigh = descriptor->CompletionArgumentHigh;
+					completion->ArgumentLow = descriptor->CompletionArgumentLow;
+					completion->CallbackSegment = descriptor->CompletionCallbackSegment;
+					completion->CallbackOffset = descriptor->CompletionCallbackOffset;
 				}
 			}
 
@@ -739,7 +751,11 @@ void ServiceDigitalAudioTick(void)
 		queue->OutputSample =
 			DigitalPlaybackRuntime.MixLookup[(byte) mixedSample];
 	}
+	/* 0AE4-0AE9: STI, then RETF through the stacked callbacks. A
+	 * repeat can now rewind the cursor without losing it to this tick. */
 	EnableHardwareInterrupts();
+	while (completionCount != 0)
+		InvokeDigitalSampleCompletion(&completions[--completionCount]);
 }
 
 

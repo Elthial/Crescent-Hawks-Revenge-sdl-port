@@ -5,7 +5,14 @@
 
 struct DigitalHardwareDescriptor;
 struct DigitalPlaybackDescriptor;
-struct DigitalSampleDescriptor;
+
+typedef struct DigitalSampleCompletion
+{
+	word16 CallbackOffset;
+	word16 CallbackSegment;
+	word16 ArgumentLow;
+	word16 ArgumentHigh;
+} DigitalSampleCompletion;
 
 struct DigitalHardwareDescriptor *
 	DigitalBridge_ResolveHardwareDescriptor(word16 descriptorOffset);
@@ -18,6 +25,6 @@ void DigitalBridge_DispatchHardwareAcquire(
 	word16 callbackOffset, word16 parameter);
 void DigitalBridge_DispatchHardwareRelease(word16 callbackOffset);
 void DigitalBridge_InvokeSampleCompletion(
-	struct DigitalSampleDescriptor *descriptor);
+	const DigitalSampleCompletion *completion);
 
 #endif
