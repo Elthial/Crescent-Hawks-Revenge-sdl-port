@@ -506,6 +506,11 @@ byte SDLBackend_ReadLegacyAudioPort(word16 port)
 
 void SDLBackend_WriteLegacyAudioPort(word16 port, byte value)
 {
+	if (port == 0x0388)
+		fakeBackend.oplRegister = value;
+	else if (port == 0x0389 && fakeBackend.oplWriteCount < 0x40)
+		fakeBackend.oplWrites[fakeBackend.oplWriteCount++] =
+			(word16)((value << 8) | fakeBackend.oplRegister);
 	fakeBackend.firstWord = port;
 	fakeBackend.firstByte = value;
 }

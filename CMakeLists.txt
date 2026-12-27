@@ -595,6 +595,17 @@ if(BUILD_TESTING)
     chr_strict(test_midi_sequence)
     add_test(NAME audio.midi_sequence_parser COMMAND test_midi_sequence)
 
+    # Exercise the preserved AdLib register path against a recording backend.
+    add_executable(test_adlib_registers
+        tests/test_adlib_registers.c
+        tests/fake_backend.c
+        src/Original/Audio/REVENGE_3621_MIDI_DRIVERS.c)
+    target_include_directories(test_adlib_registers PRIVATE src/Original src/SDL tests)
+    target_compile_definitions(test_adlib_registers PRIVATE REVENGE_DOS_OPL)
+    target_link_libraries(test_adlib_registers PRIVATE chr_original_runtime)
+    chr_strict(test_adlib_registers)
+    add_test(NAME audio.adlib_registers COMMAND test_adlib_registers)
+
     add_executable(test_digital_descriptors
         tests/test_digital_descriptors.c
         tests/fake_backend.c)

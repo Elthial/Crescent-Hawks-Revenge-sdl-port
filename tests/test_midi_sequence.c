@@ -28,6 +28,11 @@ static void TestAdLibInstrumentExpansion(void)
 	assert(decoded.Modulator.Characteristics == 0x81);
 	assert(decoded.Modulator.ScaleAndOutputLevel == 0xE6);
 	assert(decoded.Modulator.WaveformSelect == 0x02);
+	/* 3621:0E1A and 0E5A store CX little-endian, with release in CL. */
+	assert(decoded.Modulator.SustainAndRelease == 0xE5);
+	assert(decoded.Modulator.AttackAndDecay == 0x03);
+	assert(decoded.Carrier.SustainAndRelease == 0xFB);
+	assert(decoded.Carrier.AttackAndDecay == 0x19);
 	assert(decoded.FeedbackAndConnection == 0x08);
 	assert(decoded.Carrier.Characteristics == 0x87);
 	assert(decoded.Carrier.WaveformSelect == 0x00);

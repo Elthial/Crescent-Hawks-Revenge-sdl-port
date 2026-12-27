@@ -39,6 +39,9 @@ typedef struct FakeBackendState
     byte vgaPalette[0x0300];
     uint16 retraceCount;
     byte indexedFramebuffer[VIDEO_SEGMENT_BYTES];
+    byte oplRegister;
+    word16 oplWrites[0x40];
+    uint16 oplWriteCount;
     byte midiBytes[0x0100];
     uint16 midiByteCount;
 	word16 musicVoiceId;

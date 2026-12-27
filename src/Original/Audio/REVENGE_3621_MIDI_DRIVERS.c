@@ -702,6 +702,7 @@ void AdLibMIDIVoiceOn(
 	byte flags;
 	byte operatorRegister;
 	byte level;
+	byte rhythmMask;
 #endif
 
 	voiceRecord = MIDIVoiceRecordAt(voiceRecordOffset);
@@ -732,10 +733,10 @@ void AdLibMIDIVoiceOn(
 				&instrument->Carrier,
 				operatorRegister,
 				0x00);
+			WriteAdLibMIDIRegister(MAKE_WORD(
+				instrument->FeedbackAndConnection,
+				voiceRecord->Driver.AdLib.Channel + 0xC0));
 		}
-		WriteAdLibMIDIRegister(MAKE_WORD(
-			instrument->FeedbackAndConnection,
-			voiceRecord->Driver.AdLib.Channel + 0xC0));
 	}
 
 	operatorRegister = voiceRecord->Driver.AdLib.OperatorRegister;
@@ -752,7 +753,17 @@ void AdLibMIDIVoiceOn(
 
 	if ((flags & 0x04) != 0x00 && (flags & 0x20) == 0x00)
 	{
-		frequency = AdLibMIDIFrequencyWords[note + 0x07];
+		/* 3621:0D0B reads DS:6A82 + 2*note. The last seven
+		 * words lie in the packed layout starting at DS:6B5A. */
+		if (note < 0x6C)
+			frequency = AdLibMIDIFrequencyWords[note + 0x07];
+		else
+		{
+			const byte *layout = (const byte *)&AdLibElevenVoiceLayout;
+			word16 offset = (word16)((note - 0x6C) << 0x01);
+
+			frequency = MAKE_WORD(layout[offset + 0x01], layout[offset]);
+		}
 		WriteAdLibMIDIRegister(
 			MAKE_WORD(HIGH_BYTE(frequency), 0xB7));
 		WriteAdLibMIDIRegister(
@@ -773,19 +784,17 @@ void AdLibMIDIVoiceOn(
 		{
 			WriteAdLibMIDIRegister(
 				MAKE_WORD(HIGH_BYTE(frequency) | 0x20, channel + 0xB0));
+			return;
 		}
 	}
-	else
-	{
-		byte rhythmMask;
 
-		rhythmMask = AdLibMIDIRuntime.RhythmMask;
-		WriteAdLibMIDIRegister(
-			MAKE_WORD(rhythmMask & (byte) ~flags, 0xBD));
-		rhythmMask |= flags;
-		WriteAdLibMIDIRegister(MAKE_WORD(rhythmMask, 0xBD));
-		AdLibMIDIRuntime.RhythmMask = rhythmMask;
-	}
+	/* 3621:0D3D also takes bass drum and tom to the rhythm gate. */
+	rhythmMask = AdLibMIDIRuntime.RhythmMask;
+	WriteAdLibMIDIRegister(
+		MAKE_WORD(rhythmMask & (byte) ~flags, 0xBD));
+	rhythmMask |= flags;
+	WriteAdLibMIDIRegister(MAKE_WORD(rhythmMask, 0xBD));
+	AdLibMIDIRuntime.RhythmMask = rhythmMask;
 #else
 	/* The DOS branch below this semantic boundary converts the same note,
 	 * velocity, program, and voice class into OPL register writes. On modern
@@ -885,23 +894,24 @@ void LoadAdLibMIDIInstrument(
 	target->Modulator.WaveformSelect = packed[0x01] & 0x03;
 	target->Modulator.ScaleAndOutputLevel =
 		(packed[0x02] & 0x60) << 0x01;
-	target->Modulator.SustainAndRelease =
+	/* 3621:0E1A/0E5A store CX as CL (80h) then CH (60h). */
+	target->Modulator.AttackAndDecay =
 		((packed[0x01] & 0x78) << 0x01) | (packed[0x02] & 0x0F);
 	target->FeedbackAndConnection = (packed[0x03] & 0x07) << 0x01;
 	target->Modulator.Characteristics |=
 		(packed[0x04] & 0x40) << 0x01;
-	target->Modulator.AttackAndDecay =
+	target->Modulator.SustainAndRelease =
 		((packed[0x03] & 0x78) << 0x01) | (packed[0x04] & 0x0F);
 	target->Modulator.ScaleAndOutputLevel |= packed[0x05] & 0x3F;
 	target->Carrier.Characteristics = packed[0x06];
 	target->Carrier.WaveformSelect = packed[0x07] & 0x03;
 	target->Carrier.ScaleAndOutputLevel =
 		(packed[0x08] & 0x60) << 0x01;
-	target->Carrier.SustainAndRelease =
+	target->Carrier.AttackAndDecay =
 		((packed[0x07] & 0x78) << 0x01) | (packed[0x08] & 0x0F);
 	target->Carrier.Characteristics |=
 		(packed[0x0A] & 0x40) << 0x01;
-	target->Carrier.AttackAndDecay =
+	target->Carrier.SustainAndRelease =
 		((packed[0x09] & 0x78) << 0x01) | (packed[0x0A] & 0x0F);
 }
 

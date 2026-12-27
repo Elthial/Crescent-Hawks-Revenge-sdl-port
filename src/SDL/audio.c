@@ -245,7 +245,6 @@ static int16_t NextMIDISample(void)
             continue;
 		{
 			int16_t waveformSample;
-			uint32 envelope;
 
 			if (midiVoices[voice].releasing != FALSE)
 			{
@@ -268,7 +267,6 @@ static int16_t NextMIDISample(void)
 			{
 				midiVoices[voice].envelopeLevel = MIDIEnvelopeMaximum;
 			}
-			envelope = midiVoices[voice].envelopeLevel;
 			if ((midiVoices[voice].voiceClass & 0x20) == 0x00)
 			{
 				uint32 noise;
@@ -295,9 +293,11 @@ static int16_t NextMIDISample(void)
 				waveformSample = (int16_t)(
 					sin(carrierPhase + modulator) * 0x0200);
 			}
-			mixedSample += (int32_t)waveformSample
-				* midiVoices[voice].velocity * envelope
-				/ (0x20L * MIDIEnvelopeMaximum);
+			/* Preserve the sign through gain scaling. At full velocity
+			 * the product can exceed INT32_MAX before division. */
+			mixedSample += (int32_t)((int64_t)waveformSample
+				* midiVoices[voice].velocity * midiVoices[voice].envelopeLevel
+				/ (0x20L * MIDIEnvelopeMaximum));
 		}
         midiVoices[voice].phase += midiVoices[voice].phaseStep;
     }
@@ -799,20 +799,26 @@ void SDLBackend_StartMusicVoice(
 
 	if (audioMutex != NULL)
 		SDL_LockMutex(audioMutex);
-	selectedVoice = 0x00;
+	/* A retrigger owns the same DOS voice even while its previous note
+	 * is releasing. Remember the first gap but search all active slots. */
+	selectedVoice = 0x20;
 	for (voice = 0x00; voice < 0x20; ++voice)
 	{
-		if (midiVoices[voice].active != FALSE
-			&& midiVoices[voice].semanticVoice != FALSE
+		if (midiVoices[voice].active == FALSE)
+		{
+			if (selectedVoice == 0x20)
+				selectedVoice = voice;
+			continue;
+		}
+		if (midiVoices[voice].semanticVoice != FALSE
 			&& midiVoices[voice].semanticVoiceId == voiceId)
 		{
 			selectedVoice = voice;
 			break;
 		}
-		selectedVoice = voice;
-		if (midiVoices[voice].active == FALSE)
-			break;
 	}
+	if (selectedVoice == 0x20)
+		selectedVoice = 0x1F;
 	midiVoices[selectedVoice].phase = 0x00000000UL;
 	midiVoices[selectedVoice].phaseStep = MIDIPhaseStep(note);
 	midiVoices[selectedVoice].noiseState =
