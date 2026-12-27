@@ -595,13 +595,10 @@ if(BUILD_TESTING)
     chr_strict(test_midi_sequence)
     add_test(NAME audio.midi_sequence_parser COMMAND test_midi_sequence)
 
-    # Exercise the preserved AdLib register path against a recording backend.
     add_executable(test_adlib_registers
         tests/test_adlib_registers.c
-        tests/fake_backend.c
-        src/Original/Audio/REVENGE_3621_MIDI_DRIVERS.c)
-    target_include_directories(test_adlib_registers PRIVATE src/Original src/SDL tests)
-    target_compile_definitions(test_adlib_registers PRIVATE REVENGE_DOS_OPL)
+        tests/fake_backend.c)
+    target_include_directories(test_adlib_registers PRIVATE src/SDL tests)
     target_link_libraries(test_adlib_registers PRIVATE chr_original_runtime)
     chr_strict(test_adlib_registers)
     add_test(NAME audio.adlib_registers COMMAND test_adlib_registers)
@@ -662,14 +659,40 @@ if(CHR_BUILD_SDL)
 
     set(CHR_SDL_TARGET SDL3::SDL3-static)
 
+    # Keep the C++ chip core out of preservation-only builds. A local
+    # FETCHCONTENT_SOURCE_DIR_YMFM checkout also supports offline builds.
+    enable_language(CXX)
+    include(FetchContent)
+    FetchContent_Declare(ymfm
+        GIT_REPOSITORY https://github.com/aaronsgiles/ymfm.git
+        GIT_TAG 7c14828549bcfc0fde5347aa32518eb25386d68b
+        GIT_SUBMODULES ""
+        UPDATE_DISCONNECTED TRUE)
+    FetchContent_MakeAvailable(ymfm)
+    add_library(chr_ymfm STATIC
+        "${ymfm_SOURCE_DIR}/src/ymfm_opl.cpp"
+        "${ymfm_SOURCE_DIR}/src/ymfm_adpcm.cpp"
+        "${ymfm_SOURCE_DIR}/src/ymfm_pcm.cpp")
+    target_include_directories(chr_ymfm SYSTEM PUBLIC "${ymfm_SOURCE_DIR}/src")
+    target_compile_features(chr_ymfm PRIVATE cxx_std_17)
+
+    # The two-file runtime carries the upstream notice in Revenge --licenses.
+    file(READ "${ymfm_SOURCE_DIR}/LICENSE" YMFM_LICENSE)
+    file(CONFIGURE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/ymfm_notice.h"
+        CONTENT [=[static const char ymfmNotice[] = R"license(@YMFM_LICENSE@)license";
+]=] @ONLY)
+
     add_library(chr_sdl_backend STATIC
+        src/SDL/opl2.cpp
         src/SDL/audio.c
         src/SDL/host_config.c
         src/SDL/io.c
         src/SDL/platform.c
         src/SDL/system.c)
     target_include_directories(chr_sdl_backend PUBLIC src/SDL include)
-    target_link_libraries(chr_sdl_backend PUBLIC ${CHR_SDL_TARGET})
+    target_include_directories(chr_sdl_backend PRIVATE "${CMAKE_CURRENT_BINARY_DIR}")
+    target_compile_features(chr_sdl_backend PRIVATE cxx_std_17)
+    target_link_libraries(chr_sdl_backend PUBLIC ${CHR_SDL_TARGET} PRIVATE chr_ymfm)
     chr_strict(chr_sdl_backend)
 
     # The diagnostic still consumes the retired host-side CPS adapter.
@@ -724,6 +747,11 @@ if(CHR_BUILD_SDL)
             chr_sdl_backend)
         chr_strict(test_sdl_interrupts)
         add_test(NAME platform.sdl_interrupts COMMAND test_sdl_interrupts)
+
+        add_executable(test_sdl_opl2 tests/test_sdl_opl2.c)
+        target_link_libraries(test_sdl_opl2 PRIVATE chr_original_runtime chr_sdl_backend)
+        chr_strict(test_sdl_opl2)
+        add_test(NAME audio.sdl_opl2 COMMAND test_sdl_opl2)
 
         add_executable(test_sdl_speaker tests/test_sdl_speaker.c)
         target_link_libraries(test_sdl_speaker PRIVATE

@@ -38,7 +38,7 @@
     <LocalDebuggerWorkingDirectory>$(ProjectDir)assets\original-game</LocalDebuggerWorkingDirectory>
   </PropertyGroup>
   <PropertyGroup>
-    <NMakeIncludeSearchPath>$(ProjectDir)src\Original;$(ProjectDir)include;$(ProjectDir)src\SDL;$(ProjectDir)build\_deps\sdl3-src\include;$(ProjectDir)build-release\_deps\sdl3-src\include;$(ProjectDir)build\_deps\sdl3-build\include-revision;$(ProjectDir)build-release\_deps\sdl3-build\include-revision</NMakeIncludeSearchPath>
+    <NMakeIncludeSearchPath>$(ProjectDir)src\Original;$(ProjectDir)include;$(ProjectDir)src\SDL;$(ProjectDir)build;$(ProjectDir)build-release;$(ProjectDir)build\_deps\ymfm-src\src;$(ProjectDir)build-release\_deps\ymfm-src\src;$(ProjectDir)build\_deps\sdl3-src\include;$(ProjectDir)build-release\_deps\sdl3-src\include;$(ProjectDir)build\_deps\sdl3-build\include-revision;$(ProjectDir)build-release\_deps\sdl3-build\include-revision</NMakeIncludeSearchPath>
     <NMakePreprocessorDefinitions>CHR_SDL_PLATFORM=1</NMakePreprocessorDefinitions>
   </PropertyGroup>
   <ItemGroup>
@@ -72,6 +72,7 @@
     <ClCompile Include="src\Original\REVENGE_4184_TACTICAL_GRAPHICS_DATA.c" />
     <ClCompile Include="src\Original\REVENGE_426A_ENCODED_SPRITE_DATA.c" />
     <ClCompile Include="src\SDL\audio.c" />
+    <ClCompile Include="src\SDL\opl2.cpp" />
     <ClCompile Include="src\SDL\diagnostic.c" />
     <ClCompile Include="src\SDL\entry.c" />
     <ClCompile Include="src\SDL\host_config.c" />
@@ -91,6 +92,7 @@
     <ClInclude Include="include\revenge\types.h" />
     <ClInclude Include="include\revenge\video.h" />
     <ClInclude Include="src\SDL\host_config.h" />
+    <ClInclude Include="src\SDL\opl2.h" />
     <None Include="Build.ps1" />
     <None Include="CMakeLists.txt" />
     <None Include="README.md" />

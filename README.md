@@ -22,13 +22,13 @@ Version 1.0 is supported and tested only on 64-bit Windows. The code is intended
 to remain portable, but other host platforms are not release-qualified.
 
 - All 791 known executable procedures are present in `src/Original`.
-- 588 procedures are `Verified` against assembly.
-- 203 procedures are `Verified [SDL]` at a documented platform boundary.
+- 586 procedures are `Verified` against assembly.
+- 205 procedures are `Verified [SDL]` at a documented platform boundary.
 - Two ledger rows are retained as non-procedure evidence.
 - No procedure remains `Unchecked` or partially verified.
 - All 791 procedures are validated in the readable reconstructed-C model.
-- The SDL Release suite contains 72 tests. The asset-independent headless suite
-  contains 68.
+- The SDL Release suite contains 74 tests. The asset-independent headless suite
+  contains 69.
 - Manual acceptance testing has completed the first six campaign missions.
 
 This establishes a functional preservation build, not proof that every
@@ -42,13 +42,27 @@ record and current limits.
 
 ## Quick start
 
-Requirements:
+### Requirements
 
-- Windows with Visual Studio C/C++ build tools;
-- PowerShell;
-- CMake and Ninja supplied by Visual Studio;
-- SDL3 for the playable build; and
-- a legally obtained copy of the original game data.
+- Windows with Visual Studio C/C++ build tools, CMake and Ninja
+- PowerShell
+- Git and SDL3 for the playable build
+- A legally obtained copy of the original game data for play
+
+AdLib music uses [ymfm](https://github.com/aaronsgiles/ymfm) to emulate the
+YM3812. CMake fetches a pinned revision into the build directory on the
+first playable build. The C17 game and driver send their original register
+writes to a small C++17 bridge. No emulator DLL, ROM or separate manual
+checkout is needed. The headless build uses a recording backend and stays C-only.
+
+For an offline playable build, provide the static SDL3 CMake package and
+an existing [ymfm checkout](https://github.com/aaronsgiles/ymfm/tree/7c14828549bcfc0fde5347aa32518eb25386d68b).
+
+```powershell
+./Build.ps1 -Configuration Release -SDL3Directory '../SDL3/lib/cmake/SDL3' -YmfmDirectory '../ymfm'
+```
+
+The corresponding CMake variable is `FETCHCONTENT_SOURCE_DIR_YMFM`.
 
 Run the asset-independent build and tests:
 
@@ -88,6 +102,8 @@ Revenge.exe
 REVENGE.CFG
 ```
 
+Run `Revenge.exe --licenses` to display the embedded ymfm copyright notice,
+BSD conditions and disclaimer. Keep this notice with binary distributions.
 The package deliberately contains no copyrighted game data.
 `build-release/Revenge-1.0.0-SHA256SUMS.txt` records the SHA-256 of both package
 files and is intentionally kept beside the package directory. `REVENGE.CFG`

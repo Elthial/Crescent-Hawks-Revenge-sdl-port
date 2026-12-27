@@ -3,6 +3,7 @@
 #include "revenge/debug.h"
 
 #include "host_config.h"
+#include "opl2.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -27,9 +28,15 @@ int main(int argc, char **argv)
 		printf("Revenge %s\n", CHR_VERSION);
 		return 0x00;
 	}
+	if (argc == 0x02 && strcmp(argv[0x01], "--licenses") == 0x00)
+	{
+		puts("ymfm (YM3812 emulation)");
+		fputs(OPL2License(), stdout);
+		return 0x00;
+	}
 	if (argc != 0x01)
 	{
-		fputs("Usage: Revenge [--version]\n", stderr);
+		fputs("Usage: Revenge [--version | --licenses]\n", stderr);
 		return 0x02;
 	}
 	if (!SDLHost_ConfigureAssetDirectory())

@@ -1,6 +1,6 @@
 #include "revenge/platform_backend.h"
 #include "revenge/audio.h"
-#include "revenge/debug.h"
+#include "opl2.h"
 
 #include <SDL3/SDL.h>
 #include <limits.h>
@@ -28,15 +28,10 @@ typedef struct MIDIVoice
 {
     uint32 phase;
     uint32 phaseStep;
-	uint32 noiseState;
-	word16 semanticVoiceId;
 	word16 envelopeLevel;
     byte channel;
     byte note;
     byte velocity;
-	byte program;
-	byte voiceClass;
-	byte semanticVoice;
 	byte releasing;
     byte active;
 } MIDIVoice;
@@ -79,7 +74,6 @@ static byte midiStatus;
 static byte midiData[0x02];
 static byte midiDataCount;
 static byte midiDataExpected;
-static byte tracedMusicVoiceCount;
 static int32_t midiFilterSample;
 
 /* 3621:0A5C and 0B88 service one SN76496-style tone per interrupt.
@@ -192,15 +186,10 @@ static void StartSynthMIDINote(byte channel, byte note, byte velocity)
     }
     midiVoices[selectedVoice].phase = 0x00000000UL;
     midiVoices[selectedVoice].phaseStep = MIDIPhaseStep(note);
-	midiVoices[selectedVoice].noiseState =
-		0x9E3779B9UL ^ ((uint32)channel << 0x10) ^ note;
 	midiVoices[selectedVoice].envelopeLevel = 0x0000;
     midiVoices[selectedVoice].channel = channel;
     midiVoices[selectedVoice].note = note;
     midiVoices[selectedVoice].velocity = velocity;
-	midiVoices[selectedVoice].program = channel;
-	midiVoices[selectedVoice].voiceClass = 0x20;
-	midiVoices[selectedVoice].semanticVoice = FALSE;
 	midiVoices[selectedVoice].releasing = FALSE;
     midiVoices[selectedVoice].active = TRUE;
 }
@@ -233,6 +222,7 @@ static void ApplyMIDIMessage(void)
     }
 }
 
+/* The byte-oriented MPU-401 path is independent of AdLib. */
 static int16_t NextMIDISample(void)
 {
     int32_t mixedSample;
@@ -267,19 +257,6 @@ static int16_t NextMIDISample(void)
 			{
 				midiVoices[voice].envelopeLevel = MIDIEnvelopeMaximum;
 			}
-			if ((midiVoices[voice].voiceClass & 0x20) == 0x00)
-			{
-				uint32 noise;
-
-				noise = midiVoices[voice].noiseState;
-				noise ^= noise << 0x0D;
-				noise ^= noise >> 0x11;
-				noise ^= noise << 0x05;
-				midiVoices[voice].noiseState = noise;
-				waveformSample = (int16_t)((int32_t)(noise >> 0x18)
-					- 0x0080) * 0x02;
-			}
-			else
 			{
 				double carrierPhase;
 				double modulationIndex;
@@ -288,7 +265,7 @@ static int16_t NextMIDISample(void)
 				carrierPhase = (double)midiVoices[voice].phase
 					* AUDIO_TWO_PI / 4294967296.0;
 				modulationIndex = 0.15
-					+ (double)(midiVoices[voice].program & 0x07) * 0.08;
+					+ (double)(midiVoices[voice].channel & 0x07) * 0.08;
 				modulator = sin(carrierPhase * 0x02) * modulationIndex;
 				waveformSample = (int16_t)(
 					sin(carrierPhase + modulator) * 0x0200);
@@ -483,7 +460,8 @@ static int MixAudioBlock(int16 *samples, int remainingFrames)
             --speechFrames;
         else
             mixedSample = (int32_t)RenderSpeakerSample(NextSpeakerCount(primeFrames))
-                + NextMIDISample() + NextPSGSample(&tandyPSG) + NextPSGSample(&ps1PSG);
+                + NextMIDISample() + OPL2Sample()
+                + NextPSGSample(&tandyPSG) + NextPSGSample(&ps1PSG);
         if (digitalQueueCount != 0)
         {
             mixedSample += digitalQueue[digitalQueueRead];
@@ -580,6 +558,7 @@ void SDLBackend_CloseAudio(void)
     effectPrimed = false;
     speakerControlState = 0x00;
     speakerEnabled = FALSE;
+    OPL2Close();
     memset(midiVoices, 0x00, sizeof(midiVoices));
     memset(&tandyPSG, 0, sizeof(tandyPSG));
     memset(&ps1PSG, 0, sizeof(ps1PSG));
@@ -787,103 +766,9 @@ void SDLBackend_WriteMIDIByte(byte midiByte)
         SDL_UnlockMutex(audioMutex);
 }
 
-void SDLBackend_StartMusicVoice(
-	word16 voiceId,
-	byte note,
-	byte velocity,
-	byte program,
-	byte voiceClass)
-{
-	byte voice;
-	byte selectedVoice;
-
-	if (audioMutex != NULL)
-		SDL_LockMutex(audioMutex);
-	/* A retrigger owns the same DOS voice even while its previous note
-	 * is releasing. Remember the first gap but search all active slots. */
-	selectedVoice = 0x20;
-	for (voice = 0x00; voice < 0x20; ++voice)
-	{
-		if (midiVoices[voice].active == FALSE)
-		{
-			if (selectedVoice == 0x20)
-				selectedVoice = voice;
-			continue;
-		}
-		if (midiVoices[voice].semanticVoice != FALSE
-			&& midiVoices[voice].semanticVoiceId == voiceId)
-		{
-			selectedVoice = voice;
-			break;
-		}
-	}
-	if (selectedVoice == 0x20)
-		selectedVoice = 0x1F;
-	midiVoices[selectedVoice].phase = 0x00000000UL;
-	midiVoices[selectedVoice].phaseStep = MIDIPhaseStep(note);
-	midiVoices[selectedVoice].noiseState =
-		0x9E3779B9UL ^ ((uint32)voiceId << 0x08) ^ note;
-	midiVoices[selectedVoice].envelopeLevel = 0x0000;
-	midiVoices[selectedVoice].semanticVoiceId = voiceId;
-	midiVoices[selectedVoice].channel = 0x00;
-	midiVoices[selectedVoice].note = note;
-	midiVoices[selectedVoice].velocity = velocity;
-	midiVoices[selectedVoice].program = program;
-	midiVoices[selectedVoice].voiceClass = voiceClass;
-	midiVoices[selectedVoice].semanticVoice = TRUE;
-	midiVoices[selectedVoice].releasing = FALSE;
-	midiVoices[selectedVoice].active = TRUE;
-	if (tracedMusicVoiceCount < 0x10)
-	{
-		RevengeTrace(
-			"audio: voice=%04X note=%u velocity=%u program=%u class=%02X\n",
-			voiceId, note, velocity, program, voiceClass);
-		++tracedMusicVoiceCount;
-	}
-	if (audioMutex != NULL)
-		SDL_UnlockMutex(audioMutex);
-}
-
-void SDLBackend_StopMusicVoice(word16 voiceId)
-{
-	byte voice;
-
-	if (audioMutex != NULL)
-		SDL_LockMutex(audioMutex);
-	for (voice = 0x00; voice < 0x20; ++voice)
-	{
-		if (midiVoices[voice].semanticVoice != FALSE
-			&& midiVoices[voice].semanticVoiceId == voiceId)
-		{
-			midiVoices[voice].releasing = TRUE;
-		}
-	}
-	if (audioMutex != NULL)
-		SDL_UnlockMutex(audioMutex);
-}
-
-void SDLBackend_ResetMusicVoices(void)
-{
-	byte voice;
-
-	if (audioMutex != NULL)
-		SDL_LockMutex(audioMutex);
-	for (voice = 0x00; voice < 0x20; ++voice)
-	{
-		if (midiVoices[voice].semanticVoice != FALSE)
-		{
-			midiVoices[voice].active = FALSE;
-			midiVoices[voice].releasing = FALSE;
-			midiVoices[voice].envelopeLevel = 0x0000;
-		}
-	}
-	if (audioMutex != NULL)
-		SDL_UnlockMutex(audioMutex);
-}
-
 word16 SDLBackend_ProbeLegacyAudioDevice(byte deviceId)
 {
-	/* Tandy, IBM PS/1, hosted AdLib voices and the MPU-401 byte path. */
+	/* Tandy, IBM PS/1, AdLib OPL2 and the MPU-401 byte path. */
 	return deviceId >= 0x01 && deviceId <= 0x04 ? TRUE : FALSE;
 }
 
@@ -896,6 +781,15 @@ byte SDLBackend_ReadLegacyAudioPort(word16 port)
 void SDLBackend_WriteLegacyAudioPort(word16 port, byte value)
 {
     PSG *chip;
+    if (port == 0x0388 || port == 0x0389)
+    {
+        if (audioMutex != NULL)
+            SDL_LockMutex(audioMutex);
+        OPL2Write(port, value);
+        if (audioMutex != NULL)
+            SDL_UnlockMutex(audioMutex);
+        return;
+    }
     if (port == 0x00C0 || port == 0x00C1)
         chip = &tandyPSG;
     else if (port == 0x0205)
@@ -908,6 +802,14 @@ void SDLBackend_WriteLegacyAudioPort(word16 port, byte value)
     WritePSG(chip, value);
     if (audioMutex != NULL)
         SDL_UnlockMutex(audioMutex);
+}
+
+void SDLBackend_WriteDigitalAudioPort(word16 port, byte value)
+{
+    /* 375F already sends digital AdLib audio as unsigned PCM. Its DAC
+     * carrier and level writes must not overwrite the 3621 music chip. */
+    if (port != 0x0388 && port != 0x0389)
+        SDLBackend_WriteLegacyAudioPort(port, value);
 }
 
 void SDLBackend_SetDigitalOutputRate(word16 sampleRateHz)

@@ -86,11 +86,17 @@ int main(void)
 
     FakeBackend_Reset();
     ActivateMIDIDriver(&AdLibMIDIDriverDescriptor);
+    assert(fakeBackend.oplWriteCount == 3 + 18 + 9);
+    assert(fakeBackend.oplWrites[0] == 0x2001);
+    assert(fakeBackend.oplWrites[1] == 0x0008);
+    assert(fakeBackend.oplWrites[2] == 0x00BD);
+    assert(fakeBackend.oplWrites[29] == 0x20BD);
     fakeBackend.oplWriteCount = 0;
     SetMIDIChannelProgram(0, 0);
     LoadAdLibMIDIInstrument(packed, (byte *)&MIDIInstrumentPatches[0]);
     TestMelodicKey();
     TestRhythmKeys();
     DeactivateMIDIDriver();
+    ExpectWrites(AdLibDeactivateRegisterList, 18 * sizeof(word16));
     return 0;
 }

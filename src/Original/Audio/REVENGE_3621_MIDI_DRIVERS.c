@@ -662,23 +662,13 @@ word16 AdLibMIDIDriverProbe(void)
 void ActivateAdLibMIDIDriver(word16 activationArgument)
 {
 	(void) activationArgument;
-#if defined(REVENGE_DOS_OPL)
 	WriteAdLibMIDIRegisterList(AdLibActivateRegisterList);
-#else
-	/* Hosted replacement for the OPL activation list. The original sequence
-	 * engine and voice allocator remain above this hardware boundary. */
-	SDLBackend_ResetMusicVoices();
-#endif
 	AdLibMIDIRuntime.RhythmMask = 0x00;
 }
 
 void DeactivateAdLibMIDIDriver(void)
 {
-#if defined(REVENGE_DOS_OPL)
 	WriteAdLibMIDIRegisterList(AdLibDeactivateRegisterList);
-#else
-	SDLBackend_ResetMusicVoices();
-#endif
 }
 
 word16 FilterAdLibMIDIByte(word16 midiByte)
@@ -695,7 +685,6 @@ void AdLibMIDIVoiceOn(
 	MIDIChannelState *instrumentState;
 	MIDIVoiceRecord *voiceRecord;
 	byte note;
-#if defined(REVENGE_DOS_OPL)
 	const AdLibInstrumentPatch *instrument;
 	word16 patchOffset;
 	word16 frequency;
@@ -703,7 +692,6 @@ void AdLibMIDIVoiceOn(
 	byte operatorRegister;
 	byte level;
 	byte rhythmMask;
-#endif
 
 	voiceRecord = MIDIVoiceRecordAt(voiceRecordOffset);
 	instrumentState = MIDIChannelStateAt(instrumentStateOffset);
@@ -713,9 +701,17 @@ void AdLibMIDIVoiceOn(
 		AdLibMIDIVoiceOff(voiceRecordOffset);
 		return;
 	}
-#if defined(REVENGE_DOS_OPL)
 	flags = voiceRecord->VoiceClass;
 	patchOffset = instrumentState->InstrumentOffset;
+	/* DS:65A8-6727 is a separate C array on the host. A channel
+	 * without an installed program cannot address a patch outside it. */
+	if (patchOffset < 0x65A8 ||
+		patchOffset >= 0x65A8 + sizeof(MIDIInstrumentPatches) ||
+		(patchOffset - 0x65A8) % sizeof(AdLibInstrumentPatch) != 0x00)
+	{
+		AdLibMIDIVoiceOff(voiceRecordOffset);
+		return;
+	}
 	instrument = &MIDIInstrumentPatches[
 		(patchOffset - 0x65A8) / sizeof(AdLibInstrumentPatch)];
 	operatorRegister = voiceRecord->Driver.AdLib.OperatorRegister;
@@ -795,22 +791,10 @@ void AdLibMIDIVoiceOn(
 	rhythmMask |= flags;
 	WriteAdLibMIDIRegister(MAKE_WORD(rhythmMask, 0xBD));
 	AdLibMIDIRuntime.RhythmMask = rhythmMask;
-#else
-	/* The DOS branch below this semantic boundary converts the same note,
-	 * velocity, program, and voice class into OPL register writes. On modern
-	 * hardware SDL synthesizes the allocated voice directly. */
-	SDLBackend_StartMusicVoice(
-		voiceRecordOffset,
-		note,
-		(byte)velocity,
-		instrumentState->Program,
-		voiceRecord->VoiceClass);
-#endif
 }
 
 void AdLibMIDIVoiceOff(word16 voiceRecordOffset)
 {
-#if defined(REVENGE_DOS_OPL)
 	MIDIVoiceRecord *voiceRecord;
 	byte flags;
 
@@ -832,9 +816,6 @@ void AdLibMIDIVoiceOff(word16 voiceRecordOffset)
 		WriteAdLibMIDIRegister(
 			MAKE_WORD(AdLibMIDIRuntime.RhythmMask, 0xBD));
 	}
-#else
-	SDLBackend_StopMusicVoice(voiceRecordOffset);
-#endif
 }
 
 void ResetAdLibMIDIDriver(void)
@@ -845,11 +826,7 @@ void ResetAdLibMIDIDriver(void)
 	byte count;
 	byte index;
 
-#if defined(REVENGE_DOS_OPL)
 	WriteAdLibMIDIRegisterList(AdLibDeactivateRegisterList);
-#else
-	SDLBackend_ResetMusicVoices();
-#endif
 	voice = AdLibMIDIDriverDescriptor.VoiceRecordsOffset;
 	count = AdLibMIDIDriverDescriptor.ActiveVoiceCount;
 	resetList = count == 0x0B
@@ -860,11 +837,7 @@ void ResetAdLibMIDIDriver(void)
 		: AdLibNineVoiceLayout;
 	AdLibMIDIRuntime.RhythmMask =
 		count == 0x0B ? 0x20 : 0x00;
-#if defined(REVENGE_DOS_OPL)
 	WriteAdLibMIDIRegisterList(resetList);
-#else
-	(void)resetList;
-#endif
 	for (index = 0x00; index < count; ++index)
 	{
 		MIDIVoiceRecord *voiceRecord = MIDIVoiceRecordAt(voice);

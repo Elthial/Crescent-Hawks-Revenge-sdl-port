@@ -33,7 +33,7 @@
 #define LEGACY_AUDIO_CMS 0x08
 
 #define ReadLegacyPort SDLBackend_ReadLegacyAudioPort
-#define WriteLegacyPort SDLBackend_WriteLegacyAudioPort
+#define WriteLegacyPort SDLBackend_WriteDigitalAudioPort
 
 /* Exact DOS hardware descriptors and probe lists at DS:6D28-6EA3. */
 DigitalHardwareDescriptor NullDigitalHardware =

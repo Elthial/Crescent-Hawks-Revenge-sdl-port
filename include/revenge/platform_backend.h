@@ -110,14 +110,6 @@ void SDLBackend_PlayUnsigned8PCM(
 	uint16 repeatCount);
 void SDLBackend_WaitForUnsigned8PCM(void);
 void SDLBackend_WriteMIDIByte(byte midiByte);
-void SDLBackend_StartMusicVoice(
-	word16 voiceId,
-	byte note,
-	byte velocity,
-	byte program,
-	byte voiceClass);
-void SDLBackend_StopMusicVoice(word16 voiceId);
-void SDLBackend_ResetMusicVoices(void);
 /*
  * Deliver every PIT/BIOS interrupt whose host-time deadline has elapsed.
  * DOS hardware interrupted otherwise empty busy-waits asynchronously; the
@@ -131,6 +123,7 @@ void SDLBackend_DispatchInterrupt(byte interruptNumber);
 word16 SDLBackend_ProbeLegacyAudioDevice(byte deviceId);
 byte SDLBackend_ReadLegacyAudioPort(word16 port);
 void SDLBackend_WriteLegacyAudioPort(word16 port, byte value);
+void SDLBackend_WriteDigitalAudioPort(word16 port, byte value);
 void SDLBackend_SetDigitalOutputRate(word16 sampleRateHz);
 void SDLBackend_WriteUnsigned8Sample(byte sample);
 

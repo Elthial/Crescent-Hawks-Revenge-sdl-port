@@ -44,14 +44,6 @@ typedef struct FakeBackendState
     uint16 oplWriteCount;
     byte midiBytes[0x0100];
     uint16 midiByteCount;
-	word16 musicVoiceId;
-	byte musicNote;
-	byte musicVelocity;
-	byte musicProgram;
-	byte musicVoiceClass;
-	uint16 musicVoiceStartCount;
-	uint16 musicVoiceStopCount;
-	uint16 musicVoiceResetCount;
     const byte *pcmSampleData;
     uint16 pcmByteCount;
     uint16 pcmSourceRateHz;

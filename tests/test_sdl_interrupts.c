@@ -274,14 +274,16 @@ static void TestPSGDriver(byte driver)
     AssertSilent();
 }
 
-static void TestAdLibSignedMix(void)
+static void TestMIDISignedMix(void)
 {
     int16 samples[2048];
     int low = 0;
     int high = 0;
 
     SDLBackend_CloseAudio();
-    SDLBackend_StartMusicVoice(0x62C0, 48, 127, 0, 0x20);
+    SDLBackend_WriteMIDIByte(0x90);
+    SDLBackend_WriteMIDIByte(48);
+    SDLBackend_WriteMIDIByte(127);
     SDLBackend_MixAudio(samples, 2048);
     /* Full velocity and envelope exceed a signed 32-bit intermediate.
      * Both halves of the sustained carrier must reach near full gain. */
@@ -293,46 +295,12 @@ static void TestAdLibSignedMix(void)
             high = samples[i];
     }
     assert(low < -1900 && high > 1900);
-    SDLBackend_StopMusicVoice(0x62C0);
+    SDLBackend_WriteMIDIByte(0x80);
+    SDLBackend_WriteMIDIByte(48);
+    SDLBackend_WriteMIDIByte(0);
     SDLBackend_MixAudio(samples, 2048);
     AssertSilent();
     SDLBackend_CloseAudio();
-}
-
-static void RenderAdLibRetrigger(int16 *samples, bool gapFirst, bool releasing)
-{
-    int16 scratch[1200];
-
-    SDLBackend_CloseAudio();
-    if (gapFirst)
-        SDLBackend_StartMusicVoice(0x62C0, 60, 80, 1, 0x20);
-    SDLBackend_StartMusicVoice(0x62E0, 67, 96, 2, 0x21);
-    if (!gapFirst)
-        SDLBackend_StartMusicVoice(0x62C0, 60, 80, 1, 0x20);
-    SDLBackend_MixAudio(scratch, 512);
-    SDLBackend_StopMusicVoice(0x62C0);
-    SDLBackend_MixAudio(scratch, 1200);
-    if (releasing)
-        SDLBackend_StopMusicVoice(0x62E0);
-    SDLBackend_StartMusicVoice(0x62E0, 72, 88, 3, 0x21);
-    SDLBackend_MixAudio(samples, 512);
-    SDLBackend_CloseAudio();
-}
-
-static void TestAdLibRetrigger(void)
-{
-    int16 first[512];
-    int16 second[512];
-
-    /* The same DOS voice owns one channel, even if an earlier SDL slot
-     * became free before its next key-on. Test both held and releasing keys. */
-    for (int release = 0; release <= 1; ++release)
-    {
-        RenderAdLibRetrigger(first, false, release != 0);
-        RenderAdLibRetrigger(second, true, release != 0);
-        for (int i = 0; i < 512; ++i)
-            assert(first[i] == second[i]);
-    }
 }
 
 static void TestPSGPorts(void)
@@ -443,8 +411,7 @@ int main(void)
     TestPSGDriver(MIDI_DRIVER_TANDY);
     TestPSGDriver(MIDI_DRIVER_IBM_PS1);
     TestPSGPorts();
-    TestAdLibRetrigger();
-    TestAdLibSignedMix();
+    TestMIDISignedMix();
     TestRolandQueueWait();
     TestRolandEndOfTrack();
     TestSpeechHold();

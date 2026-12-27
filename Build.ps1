@@ -6,7 +6,8 @@ param(
     [string]$TestFilter = '',
     [string]$SDL3Directory = '',
     [ValidateSet('Debug', 'Release')]
-    [string]$Configuration = 'Debug'
+    [string]$Configuration = 'Debug',
+    [string]$YmfmDirectory = ''
 )
 
 $ErrorActionPreference = 'Stop'
@@ -64,6 +65,12 @@ if ($SDL3Directory)
 {
     $options += "-DSDL3_DIR=$SDL3Directory"
     $options += '-DCHR_FETCH_SDL=OFF'
+}
+
+if ($YmfmDirectory -and -not $Headless)
+{
+    $ymfm = (Resolve-Path -LiteralPath $YmfmDirectory).Path
+    $options += "-DFETCHCONTENT_SOURCE_DIR_YMFM=$ymfm"
 }
 
 & $cmake @options

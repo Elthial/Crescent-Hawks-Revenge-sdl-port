@@ -87,11 +87,10 @@ original game procedure
             -> SDL3 or operating-system implementation
 ```
 
-The hosted AdLib path is the documented exception: it intercepts the original
-semantic voice callbacks before OPL register encoding while leaving the DOS
-OPL branch available for provenance. The intercept receives the same voice,
-note, velocity, program and voice-class state; it does not replace music
-selection or sequencing logic.
+AdLib music follows the original 3621 voice allocation, instrument decoding
+and OPL register writes. The SDL backend latches 388h/389h and clocks a
+YM3812 through ymfm. The 375F digital AdLib driver already supplies unsigned
+PCM to SDL, so its DAC carrier writes bypass the music chip.
 
 Cooperative calls to `SDLBackend_ServiceTimers` emulate asynchronous PIT/BIOS
 interrupt progress on the single-threaded host. Procedures containing those

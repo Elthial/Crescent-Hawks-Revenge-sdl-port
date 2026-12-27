@@ -104,8 +104,8 @@ original game procedure
             -> SDL3 or operating-system service
 ```
 
-Documented semantic intercepts, such as hosted AdLib voice synthesis and
-cooperative timer servicing, remain exceptional and are marked
+Host substitutions such as YM3812 port emulation and cooperative timer
+servicing remain documented and are marked
 `Verified [SDL]`.
 
 ## Transcription rules

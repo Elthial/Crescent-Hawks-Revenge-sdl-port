@@ -64,29 +64,26 @@ static void TestAdLibInstrumentSystemCommand(void)
 	DeactivateMIDIDriver();
 }
 
-static void TestHostedAdLibVoiceInterception(void)
+static void TestAdLibPatchBounds(void)
 {
-	MIDIChannelState *channelState;
-	MIDIVoiceRecord *voiceRecord;
+	MIDIVoiceRecord *voice;
 
 	FakeBackend_Reset();
-	channelState = MIDIChannelStateAt(0x6420);
-	voiceRecord = MIDIVoiceRecordAt(0x62C0);
-	channelState->Program = 0x16;
-	voiceRecord->PlaybackNote = 0x3C;
-	voiceRecord->VoiceClass = 0x20;
-	AdLibMIDIVoiceOn(0x62C0, 0x6420, 0x005A);
-	assert(fakeBackend.musicVoiceStartCount == 0x0001);
-	assert(fakeBackend.musicVoiceId == 0x62C0);
-	assert(fakeBackend.musicNote == 0x3C);
-	assert(fakeBackend.musicVelocity == 0x5A);
-	assert(fakeBackend.musicProgram == 0x16);
-	assert(fakeBackend.musicVoiceClass == 0x20);
-	AdLibMIDIVoiceOff(0x62C0);
-	assert(fakeBackend.musicVoiceStopCount == 0x0001);
-	assert(fakeBackend.musicVoiceId == 0x62C0);
-	ResetAdLibMIDIDriver();
-	assert(fakeBackend.musicVoiceResetCount == 0x0001);
+	ActivateMIDIDriver(&AdLibMIDIDriverDescriptor);
+	voice = MIDIVoiceRecordAt(0x62C0);
+	voice->PlaybackNote = 0x3C;
+	SetMIDIChannelProgram(0, 0x1F);
+	AdLibMIDIVoiceOn(0x62C0, 0x6420, 0x5A);
+	assert(voice->Driver.AdLib.LoadedPatchOffset == 0x671C);
+	fakeBackend.oplWriteCount = 0;
+	SetMIDIChannelProgram(0, 0x20);
+	AdLibMIDIVoiceOn(0x62C0, 0x6420, 0x5A);
+	MIDIChannelStateAt(0x6420)->InstrumentOffset = 0;
+	AdLibMIDIVoiceOn(0x62C0, 0x6420, 0x5A);
+	assert(fakeBackend.oplWriteCount == 2);
+	assert(fakeBackend.oplWrites[0] == 0x0EB0);
+	assert(fakeBackend.oplWrites[1] == 0x0EB0);
+	DeactivateMIDIDriver();
 }
 
 static void TestAdLibVoiceAllocation(void)
@@ -106,7 +103,8 @@ static void TestAdLibVoiceAllocation(void)
 	assert(MIDIChannelStateAt(0x6420)->ReservedVoiceCount == 0x01);
 	assert(MIDIVoiceRecordAt(0x62C0)->VoiceClass == 0x20);
 	assert(StartMIDINote(0x0000, 0x003C, 0x005A) == TRUE);
-	assert(fakeBackend.musicVoiceStartCount == 0x0001);
+	assert(fakeBackend.oplWriteCount > 0);
+	assert(fakeBackend.oplWrites[fakeBackend.oplWriteCount - 1] == 0x2EB0);
 	DeactivateMIDIDriver();
 }
 
@@ -119,10 +117,12 @@ static void TestAdLibUnreservedVoiceAllocation(void)
 	channelState = MIDIChannelStateAt(0x6420);
 	channelState->VoiceClass = 0x20;
 	channelState->AllocationPriority = 0x64;
+	SetMIDIChannelProgram(0, 0);
 	assert(channelState->ReservedVoiceCount == 0x00);
 	assert(MIDIChannelStateAt(0x65A0)->AvailableVoiceCount == 0x0B);
 	assert(StartMIDINote(0x0000, 0x003C, 0x005A) == TRUE);
-	assert(fakeBackend.musicVoiceStartCount == 0x0001);
+	assert(fakeBackend.oplWriteCount > 0);
+	assert(fakeBackend.oplWrites[fakeBackend.oplWriteCount - 1] == 0x2EB0);
 	assert(channelState->AvailableVoiceCount == 0x01);
 	assert(MIDIChannelStateAt(0x65A0)->AvailableVoiceCount == 0x0A);
 	DeactivateMIDIDriver();
@@ -202,7 +202,7 @@ int main(void)
     TestVariableLengthQuantity();
 	TestAdLibInstrumentExpansion();
 	TestAdLibInstrumentSystemCommand();
-	TestHostedAdLibVoiceInterception();
+	TestAdLibPatchBounds();
 	TestAdLibVoiceAllocation();
 	TestAdLibUnreservedVoiceAllocation();
     TestSingleTrackSequence();
