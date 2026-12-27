@@ -669,12 +669,8 @@ if(CHR_BUILD_SDL)
         GIT_SUBMODULES ""
         UPDATE_DISCONNECTED TRUE)
     FetchContent_MakeAvailable(ymfm)
-    add_library(chr_ymfm STATIC
-        "${ymfm_SOURCE_DIR}/src/ymfm_opl.cpp"
-        "${ymfm_SOURCE_DIR}/src/ymfm_adpcm.cpp"
-        "${ymfm_SOURCE_DIR}/src/ymfm_pcm.cpp")
-    target_include_directories(chr_ymfm SYSTEM PUBLIC "${ymfm_SOURCE_DIR}/src")
-    target_compile_features(chr_ymfm PRIVATE cxx_std_17)
+    include(cmake/YmfmOpl2.cmake)
+    chr_add_ymfm("${ymfm_SOURCE_DIR}/src")
 
     # The two-file runtime carries the upstream notice in Revenge --licenses.
     file(READ "${ymfm_SOURCE_DIR}/LICENSE" YMFM_LICENSE)

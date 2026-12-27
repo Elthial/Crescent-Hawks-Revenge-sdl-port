@@ -3,6 +3,7 @@
 #include "revenge/platform_backend.h"
 
 #include <assert.h>
+#include <math.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -78,6 +79,70 @@ static void TestPitchAndRelease(void)
     Finish();
 }
 
+static void WriteOPL(byte reg, byte value)
+{
+    SDLBackend_WriteLegacyAudioPort(0x388, reg);
+    SDLBackend_WriteLegacyAudioPort(0x389, value);
+}
+
+static double QuarterSecondPower(void)
+{
+    int16 samples[12000];
+    double power = 0;
+
+    SDLBackend_MixAudio(samples, 12000);
+    for (int i = 0; i < 12000; ++i)
+        power += (double)samples[i] * samples[i];
+    return power / 12000;
+}
+
+/* Isolate the chip from the sequencer. A silent modulator and sustained
+ * 4x carrier keep the measurement independent of the attack and mixer gain.
+ * With NTS clear, key code = 2 * block + F-number bit 9. */
+static double ReleaseSlope(byte keyCode, int ksr, byte release)
+{
+    const unsigned fnum = (keyCode & 1) ? 0x300 : 0x180;
+    const byte pitch = (byte)(((keyCode >> 1) << 2) | (fnum >> 8));
+    double early, late;
+
+    WriteOPL(0x20, 0x21);
+    WriteOPL(0x40, 0x3F);
+    WriteOPL(0x60, 0xF0);
+    WriteOPL(0x80, 0x0F);
+    WriteOPL(0x23, ksr ? 0x34 : 0x24);
+    WriteOPL(0x43, 0);
+    WriteOPL(0x63, 0xF0);
+    WriteOPL(0x83, release);
+    WriteOPL(0xA0, (byte)fnum);
+    WriteOPL(0xB0, (byte)(pitch | 0x20));
+    QuarterSecondPower();
+    WriteOPL(0xB0, pitch);
+    QuarterSecondPower();
+    early = QuarterSecondPower();
+    for (int i = 0; i < 7; ++i)
+        QuarterSecondPower();
+    late = QuarterSecondPower();
+    SDLBackend_CloseAudio();
+
+    assert(early > 1000 && late > 1000);
+    return 10.0 * log10(early / late) / 2.0;
+}
+
+static void TestSlowReleaseRates(void)
+{
+    /* YM3812 Application Manual, tables 3-2 and 3-6. RR=1 gives four
+     * distinct rates (4..7). DOSBox-X measures 2.285, 2.855, 3.426 and
+     * 3.999 dB/s. Allow for discrete envelope steps and partial cycles. */
+    for (byte key = 0; key < 4; ++key)
+        assert(fabs(ReleaseSlope(key, 1, 1) - (4 + key) * 0.571) < 0.12);
+
+    /* RR=0 must stay flat even with KSR. Check rate 5 with KSR off,
+     * then the next group (which supplies the step patterns). */
+    assert(fabs(ReleaseSlope(1, 1, 0)) < 0.12);
+    assert(fabs(ReleaseSlope(1, 0, 1) - 2.285) < 0.12);
+    assert(fabs(ReleaseSlope(0, 1, 2) - 4.57) < 0.12);
+}
+
 static void Render(int16 *samples, int chunk, int retrigger)
 {
     int16 lead[3500];
@@ -136,6 +201,7 @@ static void TestRhythmAndReset(void)
 int main(void)
 {
     TestPitchAndRelease();
+    TestSlowReleaseRates();
     TestRetriggerAndContinuity();
     TestRhythmAndReset();
     return 0;
