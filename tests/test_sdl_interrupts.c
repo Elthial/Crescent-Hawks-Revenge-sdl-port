@@ -73,6 +73,113 @@ static void TestIRQ0(void)
     RestoreSystemTimer();
 }
 
+static void TestRolandQueueWait(void)
+{
+    /* A synthetic SysEx fills the 256-byte UART queue and needs another
+     * 32 IRQs. Include the final F7 in the 287-byte payload. */
+    static byte track[22 + 4 + 287 + 4] = {
+        'M', 'T', 'h', 'd', 0, 0, 0, 6, 0, 0, 0, 1, 0, 96,
+        'M', 'T', 'r', 'k', 0, 0, 1, 39,
+        0, 0xF0, 0x82, 0x1F
+    };
+    for (unsigned i = 0; i < 286; ++i)
+        track[26 + i] = (byte)(i & 0x7F);
+    track[312] = 0xF7;
+    track[313] = 90;
+    track[314] = 0xFF;
+    track[315] = 0x2F;
+
+    MusicDriverIndex = MIDI_DRIVER_ROLAND;
+    InitializeMusicDriver();
+    InstallMusicTimer();
+    SetMIDITimingDivisor(1);
+    ConfigureMIDITempo(1, 1);
+    assert(StartMIDISequence(track, 1));
+    unsigned before = clockTicks;
+    word16 slow = Seg426B.MusicElapsedSubtick;
+
+    /* IRQ 1 sends the driver's reset byte. IRQ 11 begins the first event. */
+    SDLBackend_AdvancePIT(TimeForClocks(11 * 1024));
+    assert(RolandMPU401.ByteCount == 256);
+    assert(RolandMPU401.ReadIndex == 1 && RolandMPU401.WriteIndex == 1);
+    assert(RolandMPU401.TransmitQueue[1] == 0xF0);
+    assert(RolandMPU401.TransmitQueue[0] == 126);
+    assert(Seg426B.MusicServiceBusy && MIDISequence.MIDITicksUntilNextEvent == 1);
+
+    SDLBackend_AdvancePIT(TimeForClocks(31 * 1024));
+    assert(RolandMPU401.ReadIndex == 32 && RolandMPU401.WriteIndex == 32);
+    assert(RolandMPU401.ByteCount == 256 && Seg426B.MusicServiceBusy);
+    assert(MIDISequence.MIDITicksUntilNextEvent == 1);
+    /* IRQ 43 still belongs to the blocked call, just like IRQ 27. */
+    SDLBackend_AdvancePIT(TimeForClocks(1024));
+    assert(!Seg426B.MusicServiceBusy && RolandMPU401.ByteCount == 256);
+    assert(RolandMPU401.ReadIndex == 33 && RolandMPU401.WriteIndex == 33);
+    for (unsigned i = 0; i < 31; ++i)
+        assert(RolandMPU401.TransmitQueue[i + 1] == ((i + 255) & 0x7F));
+    assert(RolandMPU401.TransmitQueue[32] == 0xF7);
+    assert(MIDISequence.MIDITicksUntilNextEvent == (word16)-89);
+    SDLBackend_AdvancePIT(TimeForClocks(22 * 1024));
+    assert(MIDISequence.MIDITicksUntilNextEvent == (word16)-88);
+    assert(RolandMPU401.ByteCount == 234);
+    assert(clockTicks == before + 2 && Seg426B.MusicElapsedSubtick == slow + 17);
+
+    RestoreSystemTimer();
+    ShutdownMusicDriver();
+    assert(!RolandMPU401.ByteCount);
+}
+
+static void TestRolandEndOfTrack(void)
+{
+    /* F7 continuation, data with cleared running status, then a controller
+     * change split across the last slot, followed immediately by EOT. */
+    static byte track[22 + 4 + 252 + 3 + 4 + 4] = {
+        'M', 'T', 'h', 'd', 0, 0, 0, 6, 0, 0, 0, 1, 0, 96,
+        'M', 'T', 'r', 'k', 0, 0, 1, 11,
+        0, 0xF7, 0x81, 0x7C
+    };
+    static const byte tail[] = {
+        0, 0x12, 0x34, 0, 0xB0, 7, 68, 0, 0xFF, 0x2F, 0
+    };
+    for (unsigned i = 0; i < sizeof(tail); ++i)
+        track[sizeof(track) - sizeof(tail) + i] = tail[i];
+
+    MusicDriverIndex = MIDI_DRIVER_ROLAND;
+    InitializeMusicDriver();
+    InstallMusicTimer();
+    SetMIDITimingDivisor(1);
+    ConfigureMIDITempo(1, 1);
+    assert(StartMIDISequence(track, 1));
+    SDLBackend_AdvancePIT(TimeForClocks(11 * 1024));
+    assert(RolandMPU401.ReadIndex == 1 && RolandMPU401.ByteCount == 256);
+    assert(RolandMPU401.TransmitQueue[253] == 0);
+    assert(RolandMPU401.TransmitQueue[254] == 0x12);
+    assert(RolandMPU401.TransmitQueue[255] == 0x34);
+    assert(RolandMPU401.TransmitQueue[0] == 0xB0);
+
+    SDLBackend_AdvancePIT(TimeForClocks(2 * 1024));
+    assert(RolandMPU401.ReadIndex == 3 && RolandMPU401.WriteIndex == 3);
+    assert(RolandMPU401.TransmitQueue[1] == 7 && RolandMPU401.TransmitQueue[2] == 68);
+    assert(!MIDISequence.MIDIPlaybackFlags && MIDISequence.MIDIPlaybackStateBusy);
+    assert(Seg426B.MusicServiceBusy);
+    SDLBackend_AdvancePIT(TimeForClocks(48 * 1024));
+    assert(!MIDISequence.MIDIPlaybackStateBusy && !Seg426B.MusicServiceBusy);
+    assert(RolandMPU401.ReadIndex == 51 && RolandMPU401.ByteCount == 256);
+    for (unsigned i = 0; i < 16; ++i)
+    {
+        assert(RolandMPU401.TransmitQueue[3 + i * 3] == 0xBF - i);
+        assert(RolandMPU401.TransmitQueue[4 + i * 3] == 0x7B);
+        assert(RolandMPU401.TransmitQueue[5 + i * 3] == 0);
+    }
+
+    /* Teardown can restore the BIOS vector while output is suspended. */
+    assert(StartMIDISequence(track, 1));
+    SDLBackend_AdvancePIT(TimeForClocks(14 * 1024));
+    assert(Seg426B.MusicServiceBusy);
+    RestoreSystemTimer();
+    ShutdownMusicDriver();
+    assert(!RolandMPU401.ByteCount && !Seg426B.MusicServiceBusy);
+}
+
 static void TestDigitalCompletion(void)
 {
     static byte data[8] = { 0 };
@@ -119,9 +226,18 @@ static void TestPSGDriver(byte driver)
     MusicDriverIndex = driver;
     InitializeMusicDriver();
     InstallMusicTimer();
-    MIDIChannelStateAt(0x6420)->VoiceClass = 2;
-    MIDIChannelStateAt(0x6420)->AllocationPriority = 100;
-    assert(StartMIDINote(0, 69, 64));
+    /* 3621:077D jumps to 07E6 even with zero voices reserved. Set up
+     * an unreserved channel and transpose A3 to A4 through the parser. */
+    const byte setup[] = {
+        0xF0, 0x7E, 0, 6, 0, 2, 100, 0, 3, 12, 0xF7
+    };
+    MIDIChannelState *channel = MIDIChannelStateAt(0x6420);
+    for (unsigned i = 0; i < sizeof(setup); ++i)
+        DispatchMIDIByte(setup[i]);
+    assert(channel->ReservedVoiceCount == 0 && channel->AvailableVoiceCount == 0);
+    assert(channel->Program == 3 && channel->InstrumentOffset == 0x65CC);
+    assert(channel->NoteTransposeAndFlags == 12);
+    assert(StartMIDINote(0, 57, 64));
     AssertSilent(); /* Voice records take effect on IRQ0, not on allocation. */
 
     /* A4 is 0F8Eh on Tandy (period 254), 118Ch on PS/1 (284).
@@ -135,9 +251,18 @@ static void TestPSGDriver(byte driver)
         if ((samples[i] > 0) != (samples[i - 1] > 0))
             ++transitions;
     assert(transitions >= 87 && transitions <= 89);
-    assert(ReleaseMIDINote(0, 69));
+    assert(ReleaseMIDINote(0, 57)); /* Release by the original source note. */
     SDLBackend_AdvancePIT(TimeForClocks(3 * 0x400));
     AssertSilent();
+
+    /* The same reservation can receive a new program and transpose. */
+    const byte update[] = {
+        0xF0, 0x7E, 0, 6, 0, 2, 100, 0, 1, 0, 0xF7
+    };
+    for (unsigned i = 0; i < sizeof(update); ++i)
+        DispatchMIDIByte(update[i]);
+    assert(channel->Program == 1 && channel->InstrumentOffset == 0x65B4);
+    assert(channel->NoteTransposeAndFlags == 0);
 
     /* Stop a sounding voice without issuing a note-off. */
     assert(StartMIDINote(0, 69, 64));
@@ -257,6 +382,8 @@ int main(void)
     TestPSGDriver(MIDI_DRIVER_TANDY);
     TestPSGDriver(MIDI_DRIVER_IBM_PS1);
     TestPSGPorts();
+    TestRolandQueueWait();
+    TestRolandEndOfTrack();
     TestSpeechHold();
     TestInput();
     SDL_Quit();

@@ -25,6 +25,89 @@ static MIDIDriverDescriptorData *ActiveMIDIDriverHost =
 	&NullMIDIDriverDescriptor;
 static byte tracedMIDIEventCount;
 
+/* A cleared running status still dispatches 00h at 3621:024F-026D.
+ * Only F7 continuations and resumed payloads omit the status byte. */
+enum { MIDI_NO_STATUS = 0x0100 };
+
+/* 3621:0F07 waits with interrupts enabled. Retain the unsent part of
+ * the event in place of the suspended DOS stack frame. The original
+ * 100h-byte ring remains the only UART queue. */
+static struct
+{
+	const byte *cursor;
+	uint32 remaining;
+	word16 status;
+	byte stopping;
+} pendingOutput;
+
+static void DispatchDueMIDIEvents(const byte *cursor);
+
+word16 MIDISequenceOutputPending(void)
+{
+	return pendingOutput.cursor != NULL;
+}
+
+/* 3621:0285-02A9 and 0358-0387 can block at any call to 03EE. */
+static int WriteSequenceMessage(word16 status, const byte **cursor, uint32 count)
+{
+	while (status != MIDI_NO_STATUS || count != 0)
+	{
+		if (ActiveMIDIDriverHost == &RolandMIDIDriverDescriptor &&
+			Seg426B.MusicServiceBusy &&
+			RolandMPU401.ByteCount >= sizeof(RolandMPU401.TransmitQueue))
+		{
+			pendingOutput.cursor = *cursor;
+			pendingOutput.remaining = count;
+			pendingOutput.status = status;
+			return FALSE;
+		}
+		if (status != MIDI_NO_STATUS)
+		{
+			DispatchMIDIByte(status);
+			status = MIDI_NO_STATUS;
+		}
+		else
+		{
+			DispatchMIDIByte(**cursor);
+			++(*cursor);
+			--count;
+		}
+	}
+	return TRUE;
+}
+
+/* Resume at the suspended byte, then return to 3621:0341 without
+ * running the tempo and beat accumulators a second time. */
+void ContinueMIDISequenceOutput(void)
+{
+	const byte *cursor = pendingOutput.cursor;
+	pendingOutput.cursor = NULL;
+	if (!WriteSequenceMessage(pendingOutput.status, &cursor, pendingOutput.remaining))
+		return;
+	if (pendingOutput.stopping)
+	{
+		/* 3621:01E2 clears busy after the last controller byte. */
+		pendingOutput.stopping = FALSE;
+		MIDISequence.MIDIPlaybackStateBusy = FALSE;
+		return;
+	}
+
+	MIDISequence.MIDITicksUntilNextEvent -= ReadMIDIVariableLengthQuantity(&cursor);
+	DispatchDueMIDIEvents(cursor);
+}
+
+/* DOS cannot reach foreground control code during the 3621:0F07 wait.
+ * Finish the current tick before changing tracks or freeing its buffer.
+ * Shutdown may already have restored the BIOS timer. */
+static void FinishMIDISequenceOutput(void)
+{
+	if (MIDISequenceOutputPending())
+	{
+		Seg426B.MusicServiceBusy = 0;
+		ContinueMIDISequenceOutput();
+	}
+}
+
 // 3621:0035: void SetMIDITimingDivisor(uint16 timerCallsPerMinute)
 void SetMIDITimingDivisor(uint16 timerCallsPerMinute)
 {
@@ -77,14 +160,21 @@ void ConfigureMIDITimeSignature(
 // 3621:007E: void SendMIDIAllNotesOff(void)
 void SendMIDIAllNotesOff(void)
 {
+	/* At end-of-track the descending controller writes can themselves
+	 * suspend. Keep this fixed message valid across subsequent IRQs. */
+	static byte controllers[16 * 3];
+	const byte *cursor = controllers;
+	byte *out = controllers;
 	int16 channel;
 
 	for (channel = 0x000F; channel >= 0x0000; --channel)
 	{
-		DispatchMIDIByte((uint16) (0x00B0 | channel));
-		DispatchMIDIByte(0x007B);
-		DispatchMIDIByte(0x0000);
+		*out++ = (byte) (0xB0 | channel);
+		*out++ = 0x7B;
+		*out++ = 0x00;
 	}
+	if (!WriteSequenceMessage(MIDI_NO_STATUS, &cursor, sizeof(controllers)))
+		pendingOutput.stopping = TRUE;
 }
 
 // 3621:00AA: uint16 ReadMIDIVariableLengthQuantity(
@@ -130,6 +220,7 @@ uint16 StartMIDISequence(const byte *midiData, uint16 playbackFlags)
 		track[0x02] != 'r' || track[0x03] != 'k')
 		return FALSE;
 
+	FinishMIDISequenceOutput();
 	MIDISequence.MIDIPlaybackStateBusy = TRUE;
 	if ((MIDISequence.MIDIPlaybackFlags & 0x01) != 0x00)
 		SendMIDIAllNotesOff();
@@ -151,6 +242,7 @@ uint16 StartMIDISequence(const byte *midiData, uint16 playbackFlags)
 // 3621:0193: void PauseMIDISequence(void)
 void PauseMIDISequence(void)
 {
+	FinishMIDISequenceOutput();
 	if ((MIDISequence.MIDIPlaybackFlags & 0x05) == 0x01)
 	{
 		MIDISequence.MIDIPlaybackStateBusy = TRUE;
@@ -174,12 +266,14 @@ void ResumeMIDISequence(void)
 // 3621:01CC: void StopMIDISequence(void)
 void StopMIDISequence(void)
 {
+	FinishMIDISequenceOutput();
 	if ((MIDISequence.MIDIPlaybackFlags & 0x01) != 0x00)
 	{
 		MIDISequence.MIDIPlaybackStateBusy = TRUE;
 		MIDISequence.MIDIPlaybackFlags = 0x0000;
 		SendMIDIAllNotesOff();
-		MIDISequence.MIDIPlaybackStateBusy = FALSE;
+		if (!pendingOutput.stopping)
+			MIDISequence.MIDIPlaybackStateBusy = FALSE;
 	}
 }
 
@@ -226,8 +320,14 @@ void ServiceMIDISequenceTick(void)
 	if (MIDISequence.MIDIPlaybackStateBusy == TRUE)
 		return;
 
-	const byte *cursor = (const byte *) HostFarPointer_Resolve(
-		DosAddress_ToValue(MIDISequence.MIDIStreamCursor));
+	DispatchDueMIDIEvents((const byte *) HostFarPointer_Resolve(
+		DosAddress_ToValue(MIDISequence.MIDIStreamCursor)));
+}
+
+/* 3621:023E-0387 is the event loop within ServiceMIDISequenceTick.
+ * Both first entry and the return from a suspended MPU write enter here. */
+static void DispatchDueMIDIEvents(const byte *cursor)
+{
 	while ((int16) MIDISequence.MIDITicksUntilNextEvent >= 0x00)
 	{
 		byte status = *cursor++;
@@ -263,12 +363,8 @@ void ServiceMIDISequenceTick(void)
 			{
 				cursor += dataByteCount;
 			}
-			else
-			{
-				DispatchMIDIByte(status);
-				for (byte index = 0x00; index < dataByteCount; ++index)
-					DispatchMIDIByte(*cursor++);
-			}
+			else if (!WriteSequenceMessage(status, &cursor, dataByteCount))
+				return;
 		}
 		else if (status == 0xFF)
 		{
@@ -339,30 +435,22 @@ void ServiceMIDISequenceTick(void)
 			switch (status)
 			{
 			case 0xF0:
-				DispatchMIDIByte(status);
-				// Fall through: F0h dispatches its status before processing the
-				// same VLQ-length payload form used by F7h continuation events.
 			case 0xF7:
 			{
+				/* F7 continues without a status. DOS uses a 16-bit LOOP
+				 * after the first byte, so zero means 65536 iterations. */
 				uint16 payloadLength = ReadMIDIVariableLengthQuantity(&cursor);
-				do
-				{
-					DispatchMIDIByte(*cursor++);
-					--payloadLength;
-				} while (payloadLength != 0x00);
+				if (!WriteSequenceMessage(status == 0xF0 ? status : MIDI_NO_STATUS,
+					&cursor, payloadLength ? payloadLength : 0x10000UL))
+					return;
 				break;
 			}
 
 			case 0xF1:
-			case 0xF3:
-				DispatchMIDIByte(status);
-				DispatchMIDIByte(*cursor++);
-				break;
-
 			case 0xF2:
-				DispatchMIDIByte(status);
-				DispatchMIDIByte(*cursor++);
-				DispatchMIDIByte(*cursor++);
+			case 0xF3:
+				if (!WriteSequenceMessage(status, &cursor, status == 0xF2 ? 2 : 1))
+					return;
 				break;
 
 			case 0xF6:
@@ -371,7 +459,8 @@ void ServiceMIDISequenceTick(void)
 			case 0xFB:
 			case 0xFC:
 			case 0xFE:
-				DispatchMIDIByte(status);
+				if (!WriteSequenceMessage(status, &cursor, 0))
+					return;
 				break;
 
 			case 0xF4:
@@ -553,6 +642,7 @@ void ActivateMIDIDriver(MIDIDriverDescriptorData *driverDescriptor)
 {
 	MIDIDriverDescriptorData *previousDriver;
 
+	FinishMIDISequenceOutput();
 	previousDriver = ActiveMIDIDriverHost;
 	MIDI_DRIVER_DISPATCH(previousDriver)->deactivate();
 	ActiveMIDIDriverHost = driverDescriptor;
@@ -580,6 +670,7 @@ void DeactivateMIDIDriver(void)
 {
 	MIDIDriverDescriptorData *driverDescriptor;
 
+	FinishMIDISequenceOutput();
 	driverDescriptor = ActiveMIDIDriverHost;
 	MIDI_DRIVER_DISPATCH(driverDescriptor)->deactivate();
 	ActiveMIDIDriverHost =
@@ -903,8 +994,8 @@ void DispatchMIDISystemByte(uint16 midiByte)
 			requestedVoiceCount = buffer[0x03];
 			voiceDelta = (int8)(requestedVoiceCount
 				- channelState->ReservedVoiceCount);
-			if (voiceDelta == 0x00)
-				break;
+			/* 3621:077D jumps to 07E6 on zero. Only the reservation
+			 * changes are skipped, so program and transpose still load. */
 			if (voiceDelta < 0x00)
 			{
 				channelState->ReservedVoiceCount = (byte)(
@@ -912,7 +1003,7 @@ void DispatchMIDISystemByte(uint16 midiByte)
 				channelState->AvailableVoiceCount = (byte)(
 					channelState->AvailableVoiceCount - voiceDelta);
 			}
-			else if (voiceDelta != 0x00)
+			else if (voiceDelta > 0x00)
 			{
 				while (voiceDelta != 0x00
 					&& channelState->AvailableVoiceCount != 0x00)

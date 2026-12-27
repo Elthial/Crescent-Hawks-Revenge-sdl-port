@@ -990,7 +990,10 @@ word16 FilterRolandMIDIByte(word16 midiByte)
 		outputByte = (byte) ((outputByte & 0xF0) |
 			MIDIChannelMap[outputByte & 0x0F]);
 	}
-	while (RolandMPU401.ByteCount >= 0x0100)
+	/* IRQ-driven output yields before reaching this point on a full
+	 * queue (3621:0F07). Synchronous foreground flushes must also work
+	 * after RestoreSystemTimer, when no more music IRQs can arrive. */
+	while (RolandMPU401.ByteCount >= sizeof(RolandMPU401.TransmitQueue))
 		ServiceRolandMIDIDriver();
 	DisableHardwareInterrupts();
 	writeIndex = RolandMPU401.WriteIndex;

@@ -18,6 +18,9 @@ typedef struct MIDIDriverHostDispatch
 	void (*service)(void);
 } MIDIDriverHostDispatch;
 
+word16 MIDISequenceOutputPending(void);
+void ContinueMIDISequenceOutput(void);
+
 extern const void *MIDIDriverDescriptorIdentities[0x06];
 extern const void *MIDIDriverHostDispatches[0x06];
 

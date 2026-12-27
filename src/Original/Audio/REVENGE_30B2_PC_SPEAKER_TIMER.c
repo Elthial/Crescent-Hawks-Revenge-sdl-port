@@ -4,6 +4,7 @@
 #include "REVENGE.h"
 #include "revenge/audio.h"
 #include "revenge/platform_backend.h"
+#include "REVENGE_3621_MIDI_INTERNAL.h"
 
 static DOS_InterruptHandler SavedSystemTimerHandler;
 
@@ -77,7 +78,7 @@ void InstallMusicTimer(void)
 	else
 		Seg426B.MusicServiceReload = 0x0000;
 	Seg426B.MusicServiceCountdown = 0x0000;
-	Seg426B.MusicServiceBusy = 0x0000;
+	Seg426B.MusicServiceBusy = MIDISequenceOutputPending();
 
 	if (Seg426B.MusicDriverMode == MUSIC_DRIVER_NONE)
 		timerDivisor = MUSIC_PIT_DIVISOR_NORMAL_DRIVER;
@@ -146,16 +147,25 @@ void MusicTimerIRQ0Handler(void)
 		Seg426B.MusicServiceCountdown =
 			Seg426B.MusicServiceReload;
 
-	if (Seg426B.ChainSystemTimerThisTick != 0x00)
+	byte chained = Seg426B.ChainSystemTimerThisTick;
+	if (chained)
 	{
 		Seg426B.ChainSystemTimerThisTick = 0x00;
 		if (SavedSystemTimerHandler != NULL)
 			SavedSystemTimerHandler();
+	}
+	else
+		SDLBackend_AcknowledgeInterrupt(0x08);
+
+	/* 30B2:00B6 skips sequence re-entry even on the IRQ which frees
+	 * the last required slot. Resume the interrupted producer instead. */
+	if (MIDISequenceOutputPending())
+	{
+		ContinueMIDISequenceOutput();
+		Seg426B.MusicServiceBusy = MIDISequenceOutputPending();
 		return;
 	}
-
-	SDLBackend_AcknowledgeInterrupt(0x08);
-	if (Seg426B.MusicDriverMode != MUSIC_DRIVER_NONE &&
+	if (!chained && Seg426B.MusicDriverMode != MUSIC_DRIVER_NONE &&
 		Seg426B.MusicServiceCountdown == 0x0001 &&
 		(Seg426B.SystemTickCountdown & 0x0003) == 0x0001)
 	{
@@ -164,7 +174,7 @@ void MusicTimerIRQ0Handler(void)
 		{
 			Seg426B.MusicServiceBusy = 0x0001;
 			ServiceMIDISequenceTick();
-			Seg426B.MusicServiceBusy = 0x0000;
+			Seg426B.MusicServiceBusy = MIDISequenceOutputPending();
 		}
 	}
 }
