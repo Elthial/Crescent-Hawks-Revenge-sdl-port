@@ -3,10 +3,24 @@
 #include "Units/REVENGE_2507_LANCE_EDITOR_INTERNAL.h"
 
 #include <assert.h>
+#include <stddef.h>
 #include <string.h>
 
 int16 PopRandomPilotId(void);
 void SelectUnitTacticalTargets(void);
+
+/* Both training grids read three X coordinates. The third word is also
+ * the right endpoint used by the horizontal strokes. Slot 15 draws the
+ * fourth far pointer at DS:338C (2507:15A0). */
+static void CheckTrainingRosterLayout(void)
+{
+	assert(offsetof(LanceEditorLayoutData, TrainingUnitGroupLeft[2]) == 0x34B4 - 0x3470);
+	assert(offsetof(LanceEditorLayoutData, TrainingDeploymentFrameLeft[2]) == 0x3512 - 0x3470);
+	assert(sizeof(LanceEditorLayout.TrainingUnitGroupLeft) == 3 * sizeof(word16));
+	assert(sizeof(LanceEditorLayout.TrainingDeploymentFrameLeft) == 3 * sizeof(word16));
+	assert(sizeof(UnitRosterColumnLabelTextTable) == 4 * sizeof(const char *));
+	assert(strcmp(UnitRosterColumnLabelTextTable[15 / 5], "COMPANY") == 0);
+}
 
 static void CheckPilotPool(void)
 {
@@ -177,6 +191,7 @@ int main(void)
 	assert(PersistentUnitRoster[0].gunneryTargetNumber == 3);
 	assert(PersistentUnitRoster[1].pilotExperience == 3);
 	assert(PersistentUnitRoster[1].gunneryTargetNumber == 2);
+	CheckTrainingRosterLayout();
 	CheckPilotPool();
 	CheckExperienceMasks();
 	CheckHeatLimits();

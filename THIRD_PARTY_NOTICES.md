@@ -35,7 +35,7 @@ The SDL build statically links the YM3812 core from
 [The local build](cmake/YmfmOpl2.cmake) corrects the envelope step patterns
 for YM3812 rates 5 and 7 in a build-directory copy. The upstream checkout
 is unchanged. The build embeds the upstream licence in the executable. Run
-Revenge.exe --licenses to read it without installing game assets.
+RevengeSDL.exe --licenses to read it without installing game assets.
 
 BSD 3-Clause License
 

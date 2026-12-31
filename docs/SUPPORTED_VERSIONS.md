@@ -1,6 +1,6 @@
 # Supported original versions
 
-Version 1.0 of this reconstruction is verified against the following legally
+Version 1.1 of this reconstruction is verified against the following legally
 obtained US DOS release profile. Hashes identify compatible evidence and data;
 they do not authorize redistribution of the files.
 

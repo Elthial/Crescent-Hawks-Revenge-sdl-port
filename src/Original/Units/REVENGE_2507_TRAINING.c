@@ -284,12 +284,12 @@ void DrawTrainingScenarioSelectionScreen(void)
 	DrawClippedAxisAlignedLine(
 		(int16) LanceEditorLayout.TrainingDeploymentFrameLeft[0x00],
 		(int16) (gridTopY + halfLineOffset),
-		(int16) (LanceEditorLayout.TrainingDeploymentFrameBottom + 0x01),
+		(int16) (LanceEditorLayout.TrainingDeploymentFrameLeft[0x02] + 0x01),
 		(int16) (gridTopY + halfLineOffset), 0x0D);
 	DrawClippedAxisAlignedLine(
 		(int16) LanceEditorLayout.TrainingDeploymentFrameLeft[0x00],
 		(int16) (gridTopY + halfLineOffset + 0x01),
-		(int16) (LanceEditorLayout.TrainingDeploymentFrameBottom + 0x01),
+		(int16) (LanceEditorLayout.TrainingDeploymentFrameLeft[0x02] + 0x01),
 		(int16) (gridTopY + halfLineOffset + 0x01), 0x0D);
 	for (groupIndex = 0x00; groupIndex < 0x03; ++groupIndex)
 	{
@@ -560,12 +560,12 @@ void DrawTrainingDeploymentScreen(void)
 	DrawClippedAxisAlignedLine(
 		(int16) LanceEditorLayout.TrainingUnitGroupLeft[0x00],
 		(int16) (gridTopY + halfLineOffset),
-		(int16) (LanceEditorLayout.TrainingUnitGroupBottom + 0x01),
+		(int16) (LanceEditorLayout.TrainingUnitGroupLeft[0x02] + 0x01),
 		(int16) (gridTopY + halfLineOffset), 0x0D);
 	DrawClippedAxisAlignedLine(
 		(int16) LanceEditorLayout.TrainingUnitGroupLeft[0x00],
 		(int16) (gridTopY + halfLineOffset + 0x01),
-		(int16) (LanceEditorLayout.TrainingUnitGroupBottom + 0x01),
+		(int16) (LanceEditorLayout.TrainingUnitGroupLeft[0x02] + 0x01),
 		(int16) (gridTopY + halfLineOffset + 0x01), 0x0D);
 	for (groupIndex = 0x00; groupIndex < 0x03; ++groupIndex)
 	{

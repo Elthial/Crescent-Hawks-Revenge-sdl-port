@@ -722,7 +722,7 @@ if(CHR_BUILD_SDL)
             ${CMAKE_BINARY_DIR}/package
         COMMAND ${CMAKE_COMMAND} -E copy_if_different
             $<TARGET_FILE:Revenge>
-            ${CMAKE_BINARY_DIR}/package/Revenge.exe
+            ${CMAKE_BINARY_DIR}/package/RevengeSDL.exe
         COMMAND ${CMAKE_COMMAND} -E copy_if_different
             ${CMAKE_CURRENT_SOURCE_DIR}/config/REVENGE.CFG
             ${CMAKE_BINARY_DIR}/package/REVENGE.CFG

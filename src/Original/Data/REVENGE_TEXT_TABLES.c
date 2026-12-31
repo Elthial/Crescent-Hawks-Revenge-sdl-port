@@ -1047,11 +1047,12 @@ const char * const TrainingDeploymentRosterLabelTextTable[0x02] =
 	"Arena reserved for the Crescent Hawks" /* DS:3378[01] */
 };
 
-const char * const UnitRosterColumnLabelTextTable[0x03] =
+const char * const UnitRosterColumnLabelTextTable[0x04] =
 {
 	"COMMAND LANCE", /* DS:3380[00] */
 	"FIRE LANCE", /* DS:3380[01] */
-	"SCOUT LANCE" /* DS:3380[02] */
+	"SCOUT LANCE", /* DS:3380[02] */
+	FriendlyEnemySuffixText /* DS:338C points to DS:3854, COMPANY */
 };
 
 const char FriendlyEnemySuffixText[] = "COMPANY";

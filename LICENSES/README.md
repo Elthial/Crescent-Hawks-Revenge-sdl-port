@@ -11,7 +11,7 @@ primary guide; an explicit notice in a file takes precedence.
 | `evidence` | Annotations, assembly, metadata and research evidence; excluded from the MIT grant |
 | `docs/images` | Title-derived artwork and current-build screenshots used for project identification and documentation; original-rights material excluded from the MIT grant |
 | Recovered game text, data tables and names | Original-rights material; excluded from the MIT grant |
-| ymfm | BSD-3-Clause, see [third-party notices](../THIRD_PARTY_NOTICES.md) and Revenge.exe --licenses |
+| ymfm | BSD-3-Clause, see [third-party notices](../THIRD_PARTY_NOTICES.md) and RevengeSDL.exe --licenses |
 | SDL | zlib license; see `THIRD_PARTY_NOTICES.md` |
 | `assets/original-game` | Ignored user-supplied material; never part of this repository |
 

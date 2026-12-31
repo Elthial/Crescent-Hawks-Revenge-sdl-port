@@ -18,7 +18,7 @@ chain.
 
 ## Current status
 
-Version 1.0 is supported and tested only on 64-bit Windows. The code is intended
+Version 1.1 is supported and tested only on 64-bit Windows. The code is intended
 to remain portable, but other host platforms are not release-qualified.
 
 - All 791 known executable procedures are present in `src/Original`.
@@ -98,14 +98,14 @@ Create a distributable runtime shell with:
 `build-release/package` contains exactly:
 
 ```text
-Revenge.exe
+RevengeSDL.exe
 REVENGE.CFG
 ```
 
-Run `Revenge.exe --licenses` to display the embedded ymfm copyright notice,
+Run `RevengeSDL.exe --licenses` to display the embedded ymfm copyright notice,
 BSD conditions and disclaimer. Keep this notice with binary distributions.
 The package deliberately contains no copyrighted game data.
-`build-release/Revenge-1.0.0-SHA256SUMS.txt` records the SHA-256 of both package
+`build-release/Revenge-1.1.0-SHA256SUMS.txt` records the SHA-256 of both package
 files and is intentionally kept beside the package directory. `REVENGE.CFG`
 locates the user's original installation:
 
@@ -113,8 +113,12 @@ locates the user's original installation:
 asset_directory=.
 ```
 
-The default permits the two files to be copied into an original installation.
-SDL3 is statically linked into `Revenge.exe`, fixing each release to the SDL
+With the default setting, extract both files into a writable copy of the
+original game directory and run `RevengeSDL.exe`. Keep the original DOS
+`REVENGE.EXE` intact. The port reads its data tables at startup.
+If upgrading from 1.0.0, restore the DOS executable from your original
+media if it was replaced by the previous port.
+SDL3 is statically linked into `RevengeSDL.exe`, fixing each release to the SDL
 version with which it was built and avoiding a separate runtime DLL.
 A relative or absolute path may instead keep program and data separate.
 `REVENGE_ASSET_DIRECTORY` overrides the configuration for launchers and test

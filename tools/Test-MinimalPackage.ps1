@@ -5,7 +5,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $packagePath = (Resolve-Path -LiteralPath $PackageDirectory).Path
-$expectedFiles = @('REVENGE.CFG', 'Revenge.exe')
+$expectedFiles = @('REVENGE.CFG', 'RevengeSDL.exe')
 $actualFiles = @(Get-ChildItem -LiteralPath $packagePath -File |
 	Select-Object -ExpandProperty Name | Sort-Object)
 

@@ -67,7 +67,7 @@ extern byte FixedUnitTypeIds[0x02];
 extern const char * const ScenarioRouteLabelTextTable[0x04];
 extern const char * const UnitEditorSectionButtonLabelTextTable[0x04];
 extern const char * const TrainingDeploymentRosterLabelTextTable[0x02];
-extern const char * const UnitRosterColumnLabelTextTable[0x03];
+extern const char * const UnitRosterColumnLabelTextTable[0x04];
 extern const char FriendlyEnemySuffixText[];
 extern const char TrainingCategoryHeadingText[];
 extern const char * const TrainingCategoryLabelTextTable[0x02];
@@ -83,8 +83,7 @@ typedef struct LanceEditorLayoutData
 	word16 TrainingUnitChoiceTop[0x0C];
 	word16 TrainingControlChoiceLeft[0x04];
 	word16 TrainingControlChoiceTop[0x04];
-	word16 TrainingUnitGroupLeft[0x02];
-	word16 TrainingUnitGroupBottom;
+	word16 TrainingUnitGroupLeft[0x03]; /* DS:34B0, 34B2, 34B4 */
 	word16 TrainingUnitGroupLabelLeft[0x03];
 	word16 TrainingUnitGroupLabelWidth[0x03];
 	byte AllegianceHeaderColor[0x02];
@@ -98,8 +97,7 @@ typedef struct LanceEditorLayoutData
 	word16 TrainingScenarioRegionTop[0x06];
 	word16 TrainingScenarioRegionWidth[0x06];
 	word16 TrainingScenarioRegionHeight[0x06];
-	word16 TrainingDeploymentFrameLeft[0x02];
-	word16 TrainingDeploymentFrameBottom;
+	word16 TrainingDeploymentFrameLeft[0x03]; /* DS:350E, 3510, 3512 */
 	word16 TrainingDeploymentTextColor[0x02];
 	word16 TrainingDeploymentBackgroundColor[0x02];
 	word16 TrainingRosterLabelLeft[0x03];

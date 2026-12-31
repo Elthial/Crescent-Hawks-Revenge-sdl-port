@@ -21,6 +21,13 @@ static void TestConsoleAndDrive(void)
     assert(fakeBackend.consoleCharacters[0x01] == 'C');
     assert(fakeBackend.consoleCharacters[0x02] == 'H');
     assert(fakeBackend.drive == DOS_DRIVE_B);
+
+    /* Multiple configuration errors can fill the fake console. */
+    for (size_t i = 0; i < sizeof(fakeBackend.consoleCharacters); ++i)
+        assert(DOS_PrintCharacter('X') == 0x0658);
+    assert(fakeBackend.consoleCharacterCount == sizeof(fakeBackend.consoleCharacters));
+    assert(fakeBackend.consoleCharacters[0] == 'R');
+    assert(fakeBackend.drive == DOS_DRIVE_B);
 }
 
 static void TestFiles(void)

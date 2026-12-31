@@ -30,7 +30,8 @@ void FakeBackend_Reset(void)
 
 uint16 SDLBackend_DirectConsoleIO(byte character)
 {
-    fakeBackend.consoleCharacters[fakeBackend.consoleCharacterCount++] = character;
+    if (fakeBackend.consoleCharacterCount < sizeof(fakeBackend.consoleCharacters))
+        fakeBackend.consoleCharacters[fakeBackend.consoleCharacterCount++] = character;
     return (uint16)(0x0600 | character);
 }
 
